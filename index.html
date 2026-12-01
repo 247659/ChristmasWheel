@@ -205,9 +205,6 @@
                 <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
                     Koło Fortuny <span class="text-indigo-600">Losowania</span><span class="festive-only"> 🎄✨</span>
                 </h1>
-                <p class="text-xs text-slate-500 hidden sm:block">
-                    Każdy losuje dokładnie 1 osobę<span class="festive-only"> / prezent</span> • Pełna para bez powtórzeń
-                </p>
             </div>
         </div>
 
@@ -222,15 +219,6 @@
                 <span id="holidayModeIcon">🎄</span>
                 <span id="holidayModeText" class="hidden sm:inline">W pełni świąteczna</span>
             </button>
-
-            <div
-                    id="headerConnectionBadge"
-                    title="Stan połączenia ze współdzielonym magazynem w Netlify"
-                    class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-slate-100 text-slate-700 border-slate-200 transition-colors"
-            >
-                <span id="headerConnectionDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-                <span id="headerConnectionText">Sprawdzanie połączenia...</span>
-            </div>
 
             <nav class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
                 <button
@@ -727,12 +715,6 @@
 </main>
 
 <!-- Stopka informacyjna -->
-<footer class="relative z-10 bg-white border-t border-slate-200/80 py-4 mt-8">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-        <span><span class="festive-only">🎄 </span>Zapis współdzielony w Netlify (<code class="text-slate-700">/.netlify/functions/state</code>) + kopia w <code class="text-slate-700">localStorage</code></span>
-        <span id="netlifySyncStatus" class="font-semibold text-slate-700">Stan połączenia: sprawdzanie...</span>
-    </div>
-</footer>
 
 <script>
     /**
