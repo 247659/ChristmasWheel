@@ -273,7 +273,7 @@
                         Wybierz swoje konto, aby zakręcić kołem
                     </h2>
                     <p class="text-sm text-slate-500 mt-0.5">
-                        Jeśli konto ma ustawiony kod PIN, podaj go, aby nikt inny nie podejrzał Twojego wyniku.
+                        Po wybraniu swojego konta możesz ustawić lub zmienić swój kod PIN, aby chronić swój wynik.
                     </p>
                 </div>
 
@@ -299,7 +299,7 @@
             <!-- Lista kafelków uczestników do wyboru -->
             <div id="userSelectGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5"></div>
 
-            <!-- Formularz PIN -->
+            <!-- Formularz odblokowania PIN (widoczny gdy wybrano konto z PIN-em i nie odblokowano jeszcze sesji) -->
             <div id="pinAuthBox" class="hidden mt-5 pt-5 border-t border-slate-100">
                 <form id="pinAuthForm" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 max-w-md">
                     <div class="flex-1">
@@ -322,6 +322,43 @@
                         Odblokuj konto
                     </button>
                 </form>
+            </div>
+
+            <!-- Sekcja ustawiania / zmiany własnego PIN-u po wybraniu i odblokowaniu konta -->
+            <div id="userSetPinBox" class="hidden mt-5 pt-5 border-t border-slate-100">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Bezpieczeństwo konta • <span id="setPinUserName" class="text-indigo-600"></span>
+                        </div>
+                        <p id="setPinStatusText" class="text-xs text-slate-600 mt-0.5">
+                            Możesz ustawić własny PIN (4–12 znaków) lub usunąć go, zostawiając pole puste.
+                        </p>
+                    </div>
+                    <form id="userSetPinForm" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                                id="userNewPinInput"
+                                type="password"
+                                inputmode="numeric"
+                                maxlength="12"
+                                placeholder="Nowy PIN (np. 1234)"
+                                class="px-3.5 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-xs sm:text-sm transition"
+                        />
+                        <button
+                                type="submit"
+                                class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition shrink-0"
+                        >
+                            Zapisz mój PIN
+                        </button>
+                        <button
+                                id="userClearPinBtn"
+                                type="button"
+                                class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold transition shrink-0"
+                        >
+                            Usuń PIN
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
 
@@ -629,7 +666,7 @@
 <script>
     /**
      * Koło Fortuny — Losowanie Osób / Świąteczne Prezenty
-     * Zapis w Netlify + PIN Organizatora + przełącznik: wersja normalna / w pełni świąteczna.
+     * Zapis w Netlify + PIN Organizatora + ustawianie własnego PIN-u po wybraniu konta + przełącznik trybu świątecznego.
      */
 
     (function () {
@@ -725,6 +762,10 @@
 
         function isValidPin(pin) {
             return /^\d{4,8}$/.test(String(pin || '').trim());
+        }
+
+        function isValidUserPin(pin) {
+            return /^[^\s]{4,12}$/.test(String(pin || '').trim());
         }
 
         function setConnectionStatus(status, labelText) {
@@ -859,6 +900,13 @@
         const pinAuthForm = document.getElementById('pinAuthForm');
         const pinTargetName = document.getElementById('pinTargetName');
         const pinInput = document.getElementById('pinInput');
+
+        const userSetPinBox = document.getElementById('userSetPinBox');
+        const setPinUserName = document.getElementById('setPinUserName');
+        const setPinStatusText = document.getElementById('setPinStatusText');
+        const userSetPinForm = document.getElementById('userSetPinForm');
+        const userNewPinInput = document.getElementById('userNewPinInput');
+        const userClearPinBtn = document.getElementById('userClearPinBtn');
 
         const wheelCanvas = document.getElementById('wheelCanvas');
         const centerSpinBtn = document.getElementById('centerSpinBtn');
@@ -1371,6 +1419,7 @@
                     state.isResultHidden = false;
                     persistState(state);
                     pinInput.value = '';
+                    userNewPinInput.value = '';
                     renderAll();
                     if (hasPin && !isUserUnlocked(person)) {
                         setTimeout(() => pinInput.focus(), 50);
@@ -1388,6 +1437,7 @@
                 activeUserPill.classList.add('hidden');
                 activeUserPill.classList.remove('flex');
                 pinAuthBox.classList.add('hidden');
+                userSetPinBox.classList.add('hidden');
 
                 noUserResultState.classList.remove('hidden');
                 noUserResultState.innerHTML = `
@@ -1411,6 +1461,7 @@
             const unlocked = isUserUnlocked(user);
             if (!unlocked) {
                 pinAuthBox.classList.remove('hidden');
+                userSetPinBox.classList.add('hidden');
                 pinTargetName.textContent = user.name;
                 noUserResultState.classList.remove('hidden');
                 noUserResultState.innerHTML = `
@@ -1425,6 +1476,14 @@
             }
 
             pinAuthBox.classList.add('hidden');
+            userSetPinBox.classList.remove('hidden');
+            setPinUserName.textContent = user.name;
+            const hasPin = Boolean(user.pin && user.pin.trim() !== '');
+            setPinStatusText.textContent = hasPin
+                ? 'To konto ma ustawiony PIN. Możesz go zmienić na nowy lub usunąć.'
+                : 'To konto nie ma jeszcze ustawionego PIN-u. Możesz ustawić własny PIN (4–12 znaków).';
+            userClearPinBtn.disabled = !hasPin;
+
             noUserResultState.classList.add('hidden');
 
             if (user.assignedToId) {
@@ -1804,6 +1863,39 @@
                 showToast('Nieprawidłowy kod PIN. Spróbuj ponownie.', 'error');
                 pinInput.focus();
             }
+        });
+
+        userSetPinForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const user = getParticipantById(state.currentUserId);
+            if (!user || !isUserUnlocked(user)) return;
+
+            const nextPin = userNewPinInput.value.trim();
+            if (!isValidUserPin(nextPin)) {
+                showToast('PIN powinien mieć od 4 do 12 znaków (bez spacji).', 'warning');
+                userNewPinInput.focus();
+                return;
+            }
+
+            user.pin = nextPin;
+            if (!state.unlockedUserIds.includes(user.id)) {
+                state.unlockedUserIds.push(user.id);
+            }
+            userNewPinInput.value = '';
+            persistState(state);
+            renderAll();
+            showToast(`Zapisano PIN dla konta ${user.name}.`, 'success');
+        });
+
+        userClearPinBtn.addEventListener('click', () => {
+            const user = getParticipantById(state.currentUserId);
+            if (!user || !isUserUnlocked(user)) return;
+
+            user.pin = '';
+            userNewPinInput.value = '';
+            persistState(state);
+            renderAll();
+            showToast(`Usunięto PIN z konta ${user.name}.`, 'info');
         });
 
         centerSpinBtn.addEventListener('click', handleSpinWheel);
