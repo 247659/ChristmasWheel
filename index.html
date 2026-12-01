@@ -43,7 +43,7 @@
         }
 
         .animate-pop-in {
-            animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
         /* Opadający śnieg i gwiazdki */
@@ -175,7 +175,7 @@
 
 <!-- Górny pasek nawigacji -->
 <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
-    <!-- Świąteczna girlanda lampek (widoczna w trybie w pełni świątecznym) -->
+    <!-- Świąteczna girlanda lampek -->
     <div id="holidayLights" aria-hidden="true" class="holiday-string">
         <span class="holiday-bulb"></span>
         <span class="holiday-bulb"></span>
@@ -258,6 +258,69 @@
 <!-- Kontener powiadomień -->
 <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
 
+<!-- Wyskakujące okienko (MODAL) do wpisania PIN-u konta -->
+<div id="pinModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="animate-pop-in bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+                    🔒 Konto chronione PIN-em
+                </span>
+                <h3 class="text-lg font-bold text-slate-900 mt-2">
+                    Odblokuj konto: <span id="pinModalUserName" class="text-indigo-600"></span>
+                </h3>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                    Wpisz kod PIN, aby przejść do koła fortuny lub zobaczyć wylosowaną osobę.
+                </p>
+            </div>
+            <button
+                    id="pinModalCloseBtn"
+                    type="button"
+                    aria-label="Zamknij"
+                    class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-bold transition shrink-0"
+            >
+                ✕
+            </button>
+        </div>
+
+        <form id="pinModalForm" class="mt-5 space-y-4">
+            <div>
+                <label for="pinModalInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Kod PIN
+                </label>
+                <input
+                        id="pinModalInput"
+                        type="password"
+                        inputmode="numeric"
+                        maxlength="12"
+                        autocomplete="off"
+                        placeholder="Wpisz PIN..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
+                />
+                <p id="pinModalError" class="hidden text-xs font-semibold text-rose-600 mt-1.5">
+                    Nieprawidłowy kod PIN. Spróbuj ponownie.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button
+                        id="pinModalCancelBtn"
+                        type="button"
+                        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition"
+                >
+                    Anuluj
+                </button>
+                <button
+                        type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
+                >
+                    Odblokuj konto
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Główna treść aplikacji -->
 <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <!-- ==================== WIDOK 1: KONTO UŻYTKOWNIKA + KOŁO FORTUNY ==================== -->
@@ -270,20 +333,20 @@
               Krok 1 • Twoje konto<span class="festive-only"> ❄️</span>
             </span>
                     <h2 class="text-lg sm:text-xl font-bold text-slate-900 mt-2">
-                        Wybierz swoje konto, aby zakręcić kołem
+                        Wybierz swoje konto, aby zakręcić kołem lub zobaczyć wynik
                     </h2>
                     <p class="text-sm text-slate-500 mt-0.5">
-                        Jeśli konto ma ustawiony PIN, musisz go wpisać, aby kręcić kołem i zobaczyć kogo wylosowano.
+                        Jeśli konto ma ustawiony PIN, pojawi się okienko do jego wpisania.
                     </p>
                 </div>
 
-                <!-- Aktualnie zalogowany / odblokowany profil -->
+                <!-- Aktualnie zalogowany profil -->
                 <div id="activeUserPill" class="hidden flex-wrap items-center gap-2.5 bg-indigo-50/80 border border-indigo-200/80 px-4 py-2.5 rounded-xl self-start lg:self-auto">
                     <div class="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm" id="activeUserInitials">
                         ?
                     </div>
                     <div>
-                        <div class="text-xs text-indigo-600 font-semibold" id="activeUserBadgeLabel">Wybrane konto</div>
+                        <div class="text-xs text-indigo-600 font-semibold" id="activeUserBadgeLabel">Zalogowano jako</div>
                         <div class="text-sm font-bold text-slate-900" id="activeUserNameLabel">—</div>
                     </div>
                     <button
@@ -306,31 +369,6 @@
             <!-- Lista kafelków uczestników do wyboru -->
             <div id="userSelectGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5"></div>
 
-            <!-- Formularz odblokowania PIN (widoczny gdy wybrano konto z PIN-em i nie podano jeszcze poprawnego PIN-u) -->
-            <div id="pinAuthBox" class="hidden mt-5 pt-5 border-t border-slate-100">
-                <form id="pinAuthForm" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 max-w-lg">
-                    <div class="flex-1">
-                        <label for="pinInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            Wpisz PIN dla konta <span id="pinTargetName" class="text-indigo-600 font-bold"></span>, aby kręcić i zobaczyć wynik
-                        </label>
-                        <input
-                                id="pinInput"
-                                type="password"
-                                inputmode="numeric"
-                                maxlength="12"
-                                placeholder="Wpisz PIN konta..."
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
-                        />
-                    </div>
-                    <button
-                            type="submit"
-                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition shrink-0"
-                    >
-                        Potwierdź PIN
-                    </button>
-                </form>
-            </div>
-
             <!-- Sekcja ustawiania / zmiany własnego PIN-u po odblokowaniu konta -->
             <div id="userSetPinBox" class="hidden mt-5 pt-5 border-t border-slate-100">
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
@@ -339,7 +377,7 @@
                             Bezpieczeństwo konta • <span id="setPinUserName" class="text-indigo-600"></span>
                         </div>
                         <p id="setPinStatusText" class="text-xs text-slate-600 mt-0.5">
-                            Możesz ustawić własny PIN (4–12 znaków) lub usunąć go, zostawiając pole puste.
+                            Możesz ustawić własny PIN (4–12 znaków) lub usunąć go.
                         </p>
                     </div>
                     <form id="userSetPinForm" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -369,9 +407,9 @@
             </div>
         </div>
 
-        <!-- Główny układ: Koło fortuny + Panel wyniku -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-8 flex flex-col items-center">
+        <!-- Główny układ: Koło fortuny (znika po wylosowaniu) + Panel wyniku -->
+        <div id="drawAndResultGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div id="wheelSection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-8 flex flex-col items-center scroll-mt-24">
                 <div class="w-full flex items-center justify-between mb-4">
                     <div>
                         <h3 class="text-base sm:text-lg font-bold text-slate-900">
@@ -423,8 +461,8 @@
                 </div>
             </div>
 
-            <div class="lg:col-span-5 space-y-6">
-                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+            <div id="resultAndProgressCol" class="lg:col-span-5 space-y-6">
+                <div id="resultSection" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 scroll-mt-24">
                     <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-3">
                         Twój wynik losowania<span class="festive-only"> 🎁</span>
                     </h3>
@@ -463,9 +501,9 @@
                         <p class="text-xs text-emerald-800/80 font-medium">Przypisana osoba dla konta <strong id="resultOwnerName"></strong>:</p>
                         <div
                                 id="revealedTargetBox"
-                                class="mt-2 py-3.5 px-4 rounded-xl bg-white border border-emerald-200/90 text-center shadow-sm"
+                                class="mt-2 py-4 px-4 rounded-xl bg-white border border-emerald-200/90 text-center shadow-sm"
                         >
-                            <div id="targetPersonDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                            <div id="targetPersonDisplay" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                                 —
                             </div>
                         </div>
@@ -563,6 +601,32 @@
                     >
                         Zablokuj panel
                     </button>
+                </div>
+            </div>
+
+            <!-- Sekcja podglądu par: Kto kogo wylosował -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                            Podgląd organizatora 🎁
+                        </span>
+                        <h2 class="text-lg font-bold text-slate-900 mt-1.5">Kto kogo wylosował</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">
+                            Wyniki są domyślnie ukryte, abyś przypadkiem nie podejrzał(a) własnej pary. Kliknij przycisk po prawej, aby je odsłonić.
+                        </p>
+                    </div>
+                    <button
+                            id="toggleAdminPairsBtn"
+                            type="button"
+                            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition shrink-0 self-start sm:self-center"
+                    >
+                        👁️ Pokaż wyniki losowania
+                    </button>
+                </div>
+
+                <div id="adminPairsContainer" class="hidden mt-4 pt-4 border-t border-slate-100">
+                    <div id="adminPairsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
                 </div>
             </div>
 
@@ -673,7 +737,7 @@
 <script>
     /**
      * Koło Fortuny — Losowanie Osób / Świąteczne Prezenty
-     * Wymagany PIN do kręcenia i podglądu wyniku, gdy konto ma ustawiony PIN.
+     * Modal PIN + podgląd par w panelu Organizatora + automatyczne przejście do koła/wyniku i ukrywanie koła po wylosowaniu.
      */
 
     (function () {
@@ -867,16 +931,18 @@
         }
 
         let state = loadLocalState();
-        // Domyślnie każde konto z ustawionym PIN-em wymaga wpisania PIN-u w bieżącej sesji
         state.unlockedUserIds = [];
 
         let isFestiveMode = localStorage.getItem(HOLIDAY_MODE_KEY) !== 'normal';
         let isAdminUnlocked = sessionStorage.getItem(SESSION_ADMIN_UNLOCKED_KEY) === 'true';
+        let showAdminPairs = false;
+        let pendingPinUserId = null;
         let activeTab = 'player';
         let isSpinning = false;
         let wheelAngle = 0;
         let animationFrameId = null;
 
+        // Elementy DOM
         const snowLayer = document.getElementById('snowLayer');
         const holidayModeToggleBtn = document.getElementById('holidayModeToggleBtn');
         const holidayModeIcon = document.getElementById('holidayModeIcon');
@@ -889,6 +955,16 @@
         const adminView = document.getElementById('adminView');
         const participantsCountBadge = document.getElementById('participantsCountBadge');
 
+        // Modal PIN
+        const pinModal = document.getElementById('pinModal');
+        const pinModalUserName = document.getElementById('pinModalUserName');
+        const pinModalForm = document.getElementById('pinModalForm');
+        const pinModalInput = document.getElementById('pinModalInput');
+        const pinModalError = document.getElementById('pinModalError');
+        const pinModalCloseBtn = document.getElementById('pinModalCloseBtn');
+        const pinModalCancelBtn = document.getElementById('pinModalCancelBtn');
+
+        // Panel Organizatora
         const adminLockGate = document.getElementById('adminLockGate');
         const adminPanelContent = document.getElementById('adminPanelContent');
         const adminLockTitle = document.getElementById('adminLockTitle');
@@ -899,7 +975,11 @@
         const changeAdminPinInput = document.getElementById('changeAdminPinInput');
         const changeAdminPinBtn = document.getElementById('changeAdminPinBtn');
         const lockAdminBtn = document.getElementById('lockAdminBtn');
+        const toggleAdminPairsBtn = document.getElementById('toggleAdminPairsBtn');
+        const adminPairsContainer = document.getElementById('adminPairsContainer');
+        const adminPairsList = document.getElementById('adminPairsList');
 
+        // Sekcja konta
         const userSelectGrid = document.getElementById('userSelectGrid');
         const activeUserPill = document.getElementById('activeUserPill');
         const activeUserInitials = document.getElementById('activeUserInitials');
@@ -908,11 +988,6 @@
         const lockCurrentUserBtn = document.getElementById('lockCurrentUserBtn');
         const logoutBtn = document.getElementById('logoutBtn');
 
-        const pinAuthBox = document.getElementById('pinAuthBox');
-        const pinAuthForm = document.getElementById('pinAuthForm');
-        const pinTargetName = document.getElementById('pinTargetName');
-        const pinInput = document.getElementById('pinInput');
-
         const userSetPinBox = document.getElementById('userSetPinBox');
         const setPinUserName = document.getElementById('setPinUserName');
         const setPinStatusText = document.getElementById('setPinStatusText');
@@ -920,6 +995,10 @@
         const userNewPinInput = document.getElementById('userNewPinInput');
         const userClearPinBtn = document.getElementById('userClearPinBtn');
 
+        // Koło i wynik
+        const wheelSection = document.getElementById('wheelSection');
+        const resultAndProgressCol = document.getElementById('resultAndProgressCol');
+        const resultSection = document.getElementById('resultSection');
         const wheelCanvas = document.getElementById('wheelCanvas');
         const centerSpinBtn = document.getElementById('centerSpinBtn');
         const centerSpinLabel = document.getElementById('centerSpinLabel');
@@ -1049,6 +1128,35 @@
             return state.unlockedUserIds.includes(user.id);
         }
 
+        // Przewija płynnie do koła (jeśli jeszcze nie wylosowano) lub do wyniku (jeśli już wylosowano)
+        function scrollToActiveDestination(user) {
+            if (!user) return;
+            setTimeout(() => {
+                const targetEl = user.assignedToId ? resultSection : wheelSection;
+                if (targetEl && !targetEl.classList.contains('hidden')) {
+                    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 80);
+        }
+
+        // ==================== MODAL PIN ====================
+        function openPinModalForUser(person) {
+            pendingPinUserId = person.id;
+            pinModalUserName.textContent = person.name;
+            pinModalInput.value = '';
+            pinModalError.classList.add('hidden');
+            pinModal.classList.remove('hidden');
+            setTimeout(() => pinModalInput.focus(), 40);
+        }
+
+        function closePinModal() {
+            pendingPinUserId = null;
+            pinModalInput.value = '';
+            pinModalError.classList.add('hidden');
+            pinModal.classList.add('hidden');
+        }
+
+        // ==================== LOGIKA LOSOWANIA ====================
         function generateDerangementMap(participants, existingMap = {}) {
             const ids = participants.map((p) => p.id);
             const n = ids.length;
@@ -1140,6 +1248,7 @@
             return targetId;
         }
 
+        // ==================== KOŁO FORTUNY ====================
         function resizeCanvasToDisplaySize() {
             const rect = wheelCanvas.getBoundingClientRect();
             const dpr = window.devicePixelRatio || 1;
@@ -1152,6 +1261,7 @@
         }
 
         function drawWheel() {
+            if (wheelSection.classList.contains('hidden')) return;
             const ctx = wheelCanvas.getContext('2d');
             if (!ctx) return;
 
@@ -1261,8 +1371,7 @@
             }
 
             if (!isUserUnlocked(currentUser)) {
-                showToast('Wpisz poprawny PIN konta, aby zakręcić kołem i zobaczyć wynik.', 'warning');
-                pinInput.focus();
+                openPinModalForUser(currentUser);
                 return;
             }
 
@@ -1324,6 +1433,7 @@
 
             renderAll();
             triggerConfetti();
+            scrollToActiveDestination(drawer);
             showToast(
                 isFestiveMode
                     ? `🎁 ${drawer.name} wylosował(a) prezent dla: ${target.name}!`
@@ -1332,10 +1442,52 @@
             );
         }
 
+        // ==================== PANEL ORGANIZATORA ====================
+        function renderAdminPairs() {
+            if (!showAdminPairs) {
+                adminPairsContainer.classList.add('hidden');
+                toggleAdminPairsBtn.textContent = '👁️ Pokaż wyniki losowania';
+                return;
+            }
+
+            adminPairsContainer.classList.remove('hidden');
+            toggleAdminPairsBtn.textContent = '🙈 Ukryj wyniki losowania';
+            adminPairsList.innerHTML = '';
+
+            if (state.participants.length === 0) {
+                adminPairsList.innerHTML = `<div class="col-span-full text-xs text-slate-500">Brak uczestników na liście.</div>`;
+                return;
+            }
+
+            state.participants.forEach((p) => {
+                const card = document.createElement('div');
+                card.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs sm:text-sm';
+
+                const drawerEl = document.createElement('span');
+                drawerEl.className = 'font-bold text-slate-900 truncate';
+                drawerEl.textContent = p.name;
+
+                const arrowAndTarget = document.createElement('span');
+                if (p.assignedToId) {
+                    const target = getParticipantById(p.assignedToId);
+                    arrowAndTarget.className = 'font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg shrink-0';
+                    arrowAndTarget.textContent = `→ ${target ? target.name : 'Nieznana osoba'}`;
+                } else {
+                    arrowAndTarget.className = 'text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-lg shrink-0';
+                    arrowAndTarget.textContent = 'Jeszcze nie losował(a)';
+                }
+
+                card.appendChild(drawerEl);
+                card.appendChild(arrowAndTarget);
+                adminPairsList.appendChild(card);
+            });
+        }
+
         function renderAdminPinGate() {
             if (isAdminUnlocked) {
                 adminLockGate.classList.add('hidden');
                 adminPanelContent.classList.remove('hidden');
+                renderAdminPairs();
                 renderAdminList();
                 return;
             }
@@ -1374,6 +1526,7 @@
             }
         }
 
+        // ==================== RENDEROWANIE WIDOKU UCZESTNIKA ====================
         function renderUserSelectionGrid() {
             userSelectGrid.innerHTML = '';
 
@@ -1435,29 +1588,42 @@
 
                 btn.addEventListener('click', () => {
                     if (isSpinning) return;
+                    if (hasAccountPin(person) && !isUserUnlocked(person)) {
+                        openPinModalForUser(person);
+                        return;
+                    }
                     state.currentUserId = person.id;
                     state.isResultHidden = false;
                     persistState(state);
-                    pinInput.value = '';
                     userNewPinInput.value = '';
                     renderAll();
-                    if (hasAccountPin(person) && !isUserUnlocked(person)) {
-                        setTimeout(() => pinInput.focus(), 50);
-                    }
+                    scrollToActiveDestination(person);
                 });
 
                 userSelectGrid.appendChild(btn);
             });
         }
 
+        function setWheelVisibility(showWheel) {
+            if (showWheel) {
+                wheelSection.classList.remove('hidden');
+                resultAndProgressCol.classList.remove('lg:col-span-12', 'max-w-3xl', 'mx-auto', 'w-full');
+                resultAndProgressCol.classList.add('lg:col-span-5');
+            } else {
+                wheelSection.classList.add('hidden');
+                resultAndProgressCol.classList.remove('lg:col-span-5');
+                resultAndProgressCol.classList.add('lg:col-span-12', 'max-w-3xl', 'mx-auto', 'w-full');
+            }
+        }
+
         function renderCurrentUserPanel() {
             const user = getParticipantById(state.currentUserId);
 
             if (!user) {
+                setWheelVisibility(true);
                 activeUserPill.classList.add('hidden');
                 activeUserPill.classList.remove('flex');
                 lockCurrentUserBtn.classList.add('hidden');
-                pinAuthBox.classList.add('hidden');
                 userSetPinBox.classList.add('hidden');
 
                 noUserResultState.classList.remove('hidden');
@@ -1492,14 +1658,13 @@
             }
 
             if (!unlocked) {
-                pinAuthBox.classList.remove('hidden');
+                setWheelVisibility(true);
                 userSetPinBox.classList.add('hidden');
-                pinTargetName.textContent = user.name;
                 noUserResultState.classList.remove('hidden');
                 noUserResultState.innerHTML = `
             <div class="text-3xl mb-2">🔒</div>
-            <p class="text-sm font-bold text-slate-800">Wpisz PIN, aby kręcić i zobaczyć wynik</p>
-            <p class="text-xs text-slate-500 mt-1">Konto ${user.name} ma ustawiony kod PIN. Dopóki nie wpiszesz poprawnego PIN-u, losowanie i wynik są ukryte.</p>
+            <p class="text-sm font-bold text-slate-800">Konto zablokowane PIN-em</p>
+            <p class="text-xs text-slate-500 mt-1">Kliknij swoje imię powyżej, aby wpisać PIN w okienku i odblokować dostęp.</p>
           `;
                 notSpunYetState.classList.add('hidden');
                 alreadySpunState.classList.add('hidden');
@@ -1507,7 +1672,6 @@
                 return;
             }
 
-            pinAuthBox.classList.add('hidden');
             userSetPinBox.classList.remove('hidden');
             setPinUserName.textContent = user.name;
             setPinStatusText.textContent = hasPin
@@ -1518,6 +1682,9 @@
             noUserResultState.classList.add('hidden');
 
             if (user.assignedToId) {
+                // Jeżeli wylosowane — koło się nie pojawia!
+                setWheelVisibility(false);
+
                 const target = getParticipantById(user.assignedToId);
                 notSpunYetState.classList.add('hidden');
                 alreadySpunState.classList.remove('hidden');
@@ -1525,17 +1692,18 @@
 
                 if (state.isResultHidden) {
                     targetPersonDisplay.textContent = '••••••••';
-                    targetPersonDisplay.className = 'text-xl sm:text-2xl font-extrabold text-slate-400 tracking-widest';
+                    targetPersonDisplay.className = 'text-2xl sm:text-3xl font-extrabold text-slate-400 tracking-widest';
                     revealIcon.textContent = '👁️';
                     revealText.textContent = 'Odkryj';
                 } else {
                     const prefix = isFestiveMode ? '🎁 ' : '';
                     targetPersonDisplay.textContent = target ? `${prefix}${target.name}` : 'Nieznana osoba';
-                    targetPersonDisplay.className = 'text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight';
+                    targetPersonDisplay.className = 'text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight';
                     revealIcon.textContent = '🙈';
                     revealText.textContent = 'Ukryj';
                 }
             } else {
+                setWheelVisibility(true);
                 alreadySpunState.classList.add('hidden');
                 notSpunYetState.classList.remove('hidden');
                 readyToSpinText.textContent = isFestiveMode
@@ -1570,7 +1738,7 @@
             } else if (!unlocked) {
                 centerSpinLabel.textContent = 'PIN';
                 mainSpinBtn.textContent = 'Wpisz PIN, aby odblokować kręcenie';
-                spinStatusHint.textContent = `Konto ${user.name} wymaga wpisania kodu PIN, aby kręcić kołem i zobaczyć wynik.`;
+                spinStatusHint.textContent = `Konto ${user.name} wymaga wpisania kodu PIN.`;
             } else if (state.participants.length < 2) {
                 centerSpinLabel.textContent = 'KRĘĆ';
                 mainSpinBtn.textContent = 'Dodaj min. 2 osoby';
@@ -1799,6 +1967,49 @@
             drawWheel();
         }
 
+        // ==================== NASŁUCHIWANIE ZDARZEŃ ====================
+        pinModalCloseBtn.addEventListener('click', closePinModal);
+        pinModalCancelBtn.addEventListener('click', closePinModal);
+        pinModal.addEventListener('click', (e) => {
+            if (e.target === pinModal) closePinModal();
+        });
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !pinModal.classList.contains('hidden')) {
+                closePinModal();
+            }
+        });
+
+        pinModalForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const person = getParticipantById(pendingPinUserId);
+            if (!person) {
+                closePinModal();
+                return;
+            }
+
+            const entered = pinModalInput.value.trim();
+            if (entered === (person.pin || '').trim()) {
+                if (!state.unlockedUserIds.includes(person.id)) {
+                    state.unlockedUserIds.push(person.id);
+                }
+                state.currentUserId = person.id;
+                state.isResultHidden = false;
+                closePinModal();
+                renderAll();
+                scrollToActiveDestination(person);
+                showToast(`Odblokowano konto: ${person.name}`, 'success');
+            } else {
+                pinModalError.classList.remove('hidden');
+                pinModalInput.select();
+                pinModalInput.focus();
+            }
+        });
+
+        toggleAdminPairsBtn.addEventListener('click', () => {
+            showAdminPairs = !showAdminPairs;
+            renderAdminPairs();
+        });
+
         holidayModeToggleBtn.addEventListener('click', () => {
             isFestiveMode = !isFestiveMode;
             localStorage.setItem(HOLIDAY_MODE_KEY, isFestiveMode ? 'festive' : 'normal');
@@ -1863,6 +2074,7 @@
 
         lockAdminBtn.addEventListener('click', () => {
             isAdminUnlocked = false;
+            showAdminPairs = false;
             sessionStorage.removeItem(SESSION_ADMIN_UNLOCKED_KEY);
             renderAdminPinGate();
             showToast('Zablokowano panel Organizatora.', 'info');
@@ -1874,7 +2086,6 @@
             state.isResultHidden = true;
             renderAll();
             showToast('Zablokowano konto PIN-em.', 'info');
-            setTimeout(() => pinInput.focus(), 50);
         });
 
         logoutBtn.addEventListener('click', () => {
@@ -1884,25 +2095,6 @@
             persistState(state);
             renderAll();
             showToast('Wylogowano z konta.', 'info');
-        });
-
-        pinAuthForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const user = getParticipantById(state.currentUserId);
-            if (!user) return;
-            const entered = pinInput.value.trim();
-            if (entered === (user.pin || '').trim()) {
-                if (!state.unlockedUserIds.includes(user.id)) {
-                    state.unlockedUserIds.push(user.id);
-                }
-                state.isResultHidden = false;
-                pinInput.value = '';
-                renderAll();
-                showToast(`Odblokowano konto: ${user.name}`, 'success');
-            } else {
-                showToast('Nieprawidłowy kod PIN. Spróbuj ponownie.', 'error');
-                pinInput.focus();
-            }
         });
 
         userSetPinForm.addEventListener('submit', (e) => {
