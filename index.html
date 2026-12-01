@@ -273,23 +273,30 @@
                         Wybierz swoje konto, aby zakręcić kołem
                     </h2>
                     <p class="text-sm text-slate-500 mt-0.5">
-                        Po wybraniu swojego konta możesz ustawić lub zmienić swój kod PIN, aby chronić swój wynik.
+                        Jeśli konto ma ustawiony PIN, musisz go wpisać, aby kręcić kołem i zobaczyć kogo wylosowano.
                     </p>
                 </div>
 
-                <!-- Aktualnie zalogowany profil -->
-                <div id="activeUserPill" class="hidden items-center gap-3 bg-indigo-50/80 border border-indigo-200/80 px-4 py-2.5 rounded-xl self-start lg:self-auto">
+                <!-- Aktualnie zalogowany / odblokowany profil -->
+                <div id="activeUserPill" class="hidden flex-wrap items-center gap-2.5 bg-indigo-50/80 border border-indigo-200/80 px-4 py-2.5 rounded-xl self-start lg:self-auto">
                     <div class="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm" id="activeUserInitials">
                         ?
                     </div>
                     <div>
-                        <div class="text-xs text-indigo-600 font-semibold">Zalogowano jako</div>
+                        <div class="text-xs text-indigo-600 font-semibold" id="activeUserBadgeLabel">Wybrane konto</div>
                         <div class="text-sm font-bold text-slate-900" id="activeUserNameLabel">—</div>
                     </div>
                     <button
+                            id="lockCurrentUserBtn"
+                            type="button"
+                            class="hidden ml-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition"
+                    >
+                        🔒 Zablokuj PIN
+                    </button>
+                    <button
                             id="logoutBtn"
                             type="button"
-                            class="ml-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 transition"
+                            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 transition"
                     >
                         Wyloguj
                     </button>
@@ -299,32 +306,32 @@
             <!-- Lista kafelków uczestników do wyboru -->
             <div id="userSelectGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5"></div>
 
-            <!-- Formularz odblokowania PIN (widoczny gdy wybrano konto z PIN-em i nie odblokowano jeszcze sesji) -->
+            <!-- Formularz odblokowania PIN (widoczny gdy wybrano konto z PIN-em i nie podano jeszcze poprawnego PIN-u) -->
             <div id="pinAuthBox" class="hidden mt-5 pt-5 border-t border-slate-100">
-                <form id="pinAuthForm" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 max-w-md">
+                <form id="pinAuthForm" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 max-w-lg">
                     <div class="flex-1">
                         <label for="pinInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            Kod PIN dla konta <span id="pinTargetName" class="text-indigo-600 font-bold"></span>
+                            Wpisz PIN dla konta <span id="pinTargetName" class="text-indigo-600 font-bold"></span>, aby kręcić i zobaczyć wynik
                         </label>
                         <input
                                 id="pinInput"
                                 type="password"
                                 inputmode="numeric"
                                 maxlength="12"
-                                placeholder="Wpisz PIN..."
+                                placeholder="Wpisz PIN konta..."
                                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
                         />
                     </div>
                     <button
                             type="submit"
-                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
+                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition shrink-0"
                     >
-                        Odblokuj konto
+                        Potwierdź PIN
                     </button>
                 </form>
             </div>
 
-            <!-- Sekcja ustawiania / zmiany własnego PIN-u po wybraniu i odblokowaniu konta -->
+            <!-- Sekcja ustawiania / zmiany własnego PIN-u po odblokowaniu konta -->
             <div id="userSetPinBox" class="hidden mt-5 pt-5 border-t border-slate-100">
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
                     <div>
@@ -666,7 +673,7 @@
 <script>
     /**
      * Koło Fortuny — Losowanie Osób / Świąteczne Prezenty
-     * Zapis w Netlify + PIN Organizatora + ustawianie własnego PIN-u po wybraniu konta + przełącznik trybu świątecznego.
+     * Wymagany PIN do kręcenia i podglądu wyniku, gdy konto ma ustawiony PIN.
      */
 
     (function () {
@@ -860,6 +867,9 @@
         }
 
         let state = loadLocalState();
+        // Domyślnie każde konto z ustawionym PIN-em wymaga wpisania PIN-u w bieżącej sesji
+        state.unlockedUserIds = [];
+
         let isFestiveMode = localStorage.getItem(HOLIDAY_MODE_KEY) !== 'normal';
         let isAdminUnlocked = sessionStorage.getItem(SESSION_ADMIN_UNLOCKED_KEY) === 'true';
         let activeTab = 'player';
@@ -893,7 +903,9 @@
         const userSelectGrid = document.getElementById('userSelectGrid');
         const activeUserPill = document.getElementById('activeUserPill');
         const activeUserInitials = document.getElementById('activeUserInitials');
+        const activeUserBadgeLabel = document.getElementById('activeUserBadgeLabel');
         const activeUserNameLabel = document.getElementById('activeUserNameLabel');
+        const lockCurrentUserBtn = document.getElementById('lockCurrentUserBtn');
         const logoutBtn = document.getElementById('logoutBtn');
 
         const pinAuthBox = document.getElementById('pinAuthBox');
@@ -1027,9 +1039,13 @@
             return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
         }
 
+        function hasAccountPin(user) {
+            return Boolean(user && user.pin && user.pin.trim() !== '');
+        }
+
         function isUserUnlocked(user) {
             if (!user) return false;
-            if (!user.pin || user.pin.trim() === '') return true;
+            if (!hasAccountPin(user)) return true;
             return state.unlockedUserIds.includes(user.id);
         }
 
@@ -1245,7 +1261,7 @@
             }
 
             if (!isUserUnlocked(currentUser)) {
-                showToast('Najpierw wpisz poprawny kod PIN, aby odblokować konto.', 'warning');
+                showToast('Wpisz poprawny PIN konta, aby zakręcić kołem i zobaczyć wynik.', 'warning');
                 pinInput.focus();
                 return;
             }
@@ -1374,7 +1390,8 @@
             state.participants.forEach((person, idx) => {
                 const isSelected = state.currentUserId === person.id;
                 const hasDrawn = Boolean(person.assignedToId);
-                const hasPin = Boolean(person.pin && person.pin.trim() !== '');
+                const hasPin = hasAccountPin(person);
+                const unlocked = isUserUnlocked(person);
                 const color = WHEEL_COLORS[idx % WHEEL_COLORS.length];
 
                 const btn = document.createElement('button');
@@ -1400,12 +1417,15 @@
 
                 const statusEl = document.createElement('div');
                 statusEl.className = 'text-[11px] font-medium flex items-center gap-1 mt-0.5';
-                if (hasDrawn) {
+                if (hasPin && !unlocked) {
+                    statusEl.className += ' text-amber-700 font-semibold';
+                    statusEl.textContent = '🔒 Wymaga PIN';
+                } else if (hasDrawn) {
                     statusEl.className += ' text-emerald-600';
                     statusEl.textContent = '✓ Wylosował(a)';
                 } else {
                     statusEl.className += ' text-slate-500';
-                    statusEl.textContent = hasPin ? '🔒 Chroniony PIN' : 'Do wylosowania';
+                    statusEl.textContent = hasPin ? '🔓 Odblokowany PIN' : 'Do wylosowania';
                 }
 
                 info.appendChild(nameEl);
@@ -1421,7 +1441,7 @@
                     pinInput.value = '';
                     userNewPinInput.value = '';
                     renderAll();
-                    if (hasPin && !isUserUnlocked(person)) {
+                    if (hasAccountPin(person) && !isUserUnlocked(person)) {
                         setTimeout(() => pinInput.focus(), 50);
                     }
                 });
@@ -1436,6 +1456,7 @@
             if (!user) {
                 activeUserPill.classList.add('hidden');
                 activeUserPill.classList.remove('flex');
+                lockCurrentUserBtn.classList.add('hidden');
                 pinAuthBox.classList.add('hidden');
                 userSetPinBox.classList.add('hidden');
 
@@ -1453,12 +1474,23 @@
                 return;
             }
 
+            const hasPin = hasAccountPin(user);
+            const unlocked = isUserUnlocked(user);
+
             activeUserPill.classList.remove('hidden');
             activeUserPill.classList.add('flex');
             activeUserInitials.textContent = getInitials(user.name);
             activeUserNameLabel.textContent = user.name;
+            activeUserBadgeLabel.textContent = hasPin && !unlocked
+                ? 'Konto zablokowane PIN-em'
+                : 'Zalogowano jako';
 
-            const unlocked = isUserUnlocked(user);
+            if (hasPin && unlocked) {
+                lockCurrentUserBtn.classList.remove('hidden');
+            } else {
+                lockCurrentUserBtn.classList.add('hidden');
+            }
+
             if (!unlocked) {
                 pinAuthBox.classList.remove('hidden');
                 userSetPinBox.classList.add('hidden');
@@ -1466,8 +1498,8 @@
                 noUserResultState.classList.remove('hidden');
                 noUserResultState.innerHTML = `
             <div class="text-3xl mb-2">🔒</div>
-            <p class="text-sm font-bold text-slate-800">Konto zabezpieczone PIN-em</p>
-            <p class="text-xs text-slate-500 mt-1">Wpisz kod PIN, aby uzyskać dostęp do losowania i wyniku.</p>
+            <p class="text-sm font-bold text-slate-800">Wpisz PIN, aby kręcić i zobaczyć wynik</p>
+            <p class="text-xs text-slate-500 mt-1">Konto ${user.name} ma ustawiony kod PIN. Dopóki nie wpiszesz poprawnego PIN-u, losowanie i wynik są ukryte.</p>
           `;
                 notSpunYetState.classList.add('hidden');
                 alreadySpunState.classList.add('hidden');
@@ -1478,7 +1510,6 @@
             pinAuthBox.classList.add('hidden');
             userSetPinBox.classList.remove('hidden');
             setPinUserName.textContent = user.name;
-            const hasPin = Boolean(user.pin && user.pin.trim() !== '');
             setPinStatusText.textContent = hasPin
                 ? 'To konto ma ustawiony PIN. Możesz go zmienić na nowy lub usunąć.'
                 : 'To konto nie ma jeszcze ustawionego PIN-u. Możesz ustawić własny PIN (4–12 znaków).';
@@ -1538,8 +1569,8 @@
                 spinStatusHint.textContent = 'Kliknij swoje imię w sekcji „Twoje konto” powyżej.';
             } else if (!unlocked) {
                 centerSpinLabel.textContent = 'PIN';
-                mainSpinBtn.textContent = 'Odblokuj konto PIN-em';
-                spinStatusHint.textContent = `Konto ${user.name} wymaga podania kodu PIN.`;
+                mainSpinBtn.textContent = 'Wpisz PIN, aby odblokować kręcenie';
+                spinStatusHint.textContent = `Konto ${user.name} wymaga wpisania kodu PIN, aby kręcić kołem i zobaczyć wynik.`;
             } else if (state.participants.length < 2) {
                 centerSpinLabel.textContent = 'KRĘĆ';
                 mainSpinBtn.textContent = 'Dodaj min. 2 osoby';
@@ -1837,6 +1868,15 @@
             showToast('Zablokowano panel Organizatora.', 'info');
         });
 
+        lockCurrentUserBtn.addEventListener('click', () => {
+            if (isSpinning || !state.currentUserId) return;
+            state.unlockedUserIds = state.unlockedUserIds.filter((id) => id !== state.currentUserId);
+            state.isResultHidden = true;
+            renderAll();
+            showToast('Zablokowano konto PIN-em.', 'info');
+            setTimeout(() => pinInput.focus(), 50);
+        });
+
         logoutBtn.addEventListener('click', () => {
             if (isSpinning) return;
             state.currentUserId = null;
@@ -1855,8 +1895,8 @@
                 if (!state.unlockedUserIds.includes(user.id)) {
                     state.unlockedUserIds.push(user.id);
                 }
+                state.isResultHidden = false;
                 pinInput.value = '';
-                persistState(state);
                 renderAll();
                 showToast(`Odblokowano konto: ${user.name}`, 'success');
             } else {
@@ -1982,6 +2022,7 @@
             state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
             renderAll();
             await loadStateFromNetlify();
+            state.unlockedUserIds = [];
             state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
             renderAll();
         });
