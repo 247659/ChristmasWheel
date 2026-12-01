@@ -1,0 +1,1499 @@
+﻿<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Koło Fortuny — Losowanie Osób</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        /* Płynne animacje i estetyka interfejsu */
+        @keyframes popIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.94) translateY(8px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .animate-pop-in {
+            animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .wheel-shadow {
+            box-shadow:
+                    0 20px 45px -12px rgba(15, 23, 42, 0.25),
+                    0 0 0 8px rgba(255, 255, 255, 0.9),
+                    0 0 0 11px rgba(99, 102, 241, 0.22);
+        }
+
+        canvas#wheelCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 9999px;
+            touch-action: manipulation;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+<!-- Górny pasek nawigacji -->
+<header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+                <!-- Ikona koła fortuny SVG -->
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 3v9l6.36 6.36" />
+                    <path d="M12 12L3.5 15.5" />
+                    <circle cx="12" cy="12" r="2" fill="currentColor" />
+                </svg>
+            </div>
+            <div class="truncate">
+                <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+                    Koło Fortuny <span class="text-indigo-600">Losowania</span>
+                </h1>
+                <p class="text-xs text-slate-500 hidden sm:block">
+                    Każdy losuje dokładnie 1 osobę • Pełna para bez powtórzeń
+                </p>
+            </div>
+        </div>
+
+        <!-- Stan połączenia + Przełączniki widoków -->
+        <div class="flex items-center gap-2">
+            <div
+                    id="headerConnectionBadge"
+                    title="Stan połączenia ze współdzielonym magazynem w Netlify"
+                    class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-slate-100 text-slate-700 border-slate-200 transition-colors"
+            >
+                <span id="headerConnectionDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="headerConnectionText">Sprawdzanie połączenia...</span>
+            </div>
+
+            <nav class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+                <button
+                        id="navPlayerBtn"
+                        type="button"
+                        class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm"
+                >
+                    <span>🎡</span>
+                    <span>Konto i Koło</span>
+                </button>
+                <button
+                        id="navAdminBtn"
+                        type="button"
+                        class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900"
+                >
+                    <span>⚙️</span>
+                    <span>Organizator</span>
+                    <span id="participantsCountBadge" class="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-md bg-indigo-100 text-indigo-700 font-bold">0</span>
+                </button>
+            </nav>
+        </div>
+    </div>
+</header>
+
+<!-- Kontener powiadomień (zamiast alert / confirm) -->
+<div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+<!-- Główna treść aplikacji -->
+<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- ==================== WIDOK 1: KONTO UŻYTKOWNIKA + KOŁO FORTUNY ==================== -->
+    <section id="playerView" class="space-y-6">
+        <!-- Pasek wyboru / logowania do konta -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-6">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+              Krok 1 • Twoje konto
+            </span>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900 mt-2">
+                        Wybierz swoje konto, aby zakręcić kołem
+                    </h2>
+                    <p class="text-sm text-slate-500 mt-0.5">
+                        Jeśli konto ma ustawiony kod PIN, podaj go, aby nikt inny nie podejrzał Twojego wyniku.
+                    </p>
+                </div>
+
+                <!-- Aktualnie zalogowany profil -->
+                <div id="activeUserPill" class="hidden items-center gap-3 bg-indigo-50/80 border border-indigo-200/80 px-4 py-2.5 rounded-xl self-start lg:self-auto">
+                    <div class="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm" id="activeUserInitials">
+                        ?
+                    </div>
+                    <div>
+                        <div class="text-xs text-indigo-600 font-semibold">Zalogowano jako</div>
+                        <div class="text-sm font-bold text-slate-900" id="activeUserNameLabel">—</div>
+                    </div>
+                    <button
+                            id="logoutBtn"
+                            type="button"
+                            class="ml-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 transition"
+                    >
+                        Wyloguj
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lista kafelków uczestników do wyboru -->
+            <div id="userSelectGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5"></div>
+
+            <!-- Formularz PIN (widoczny gdy wybrano konto z PIN-em i nie odblokowano jeszcze sesji) -->
+            <div id="pinAuthBox" class="hidden mt-5 pt-5 border-t border-slate-100">
+                <form id="pinAuthForm" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 max-w-md">
+                    <div class="flex-1">
+                        <label for="pinInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Kod PIN dla konta <span id="pinTargetName" class="text-indigo-600 font-bold"></span>
+                        </label>
+                        <input
+                                id="pinInput"
+                                type="password"
+                                inputmode="numeric"
+                                maxlength="12"
+                                placeholder="Wpisz PIN..."
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
+                        />
+                    </div>
+                    <button
+                            type="submit"
+                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
+                    >
+                        Odblokuj konto
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Główny układ: Koło fortuny (lewa/środek) + Panel wyniku/zasad (prawa) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Sekcja koła fortuny -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-8 flex flex-col items-center">
+                <div class="w-full flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Koło Wszystkich Uczestników</h3>
+                        <p class="text-xs sm:text-sm text-slate-500">
+                            Na kole kręcą się wszystkie osoby — wynik jest zawsze poprawny i bez duplikatów.
+                        </p>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 shrink-0">
+              Tryb: 1 na 1
+            </span>
+                </div>
+
+                <!-- Kontener koła ze wskaźnikiem na górze -->
+                <div class="relative w-full max-w-[360px] sm:max-w-[430px] aspect-square my-3 sm:my-4 flex items-center justify-center">
+                    <!-- Wskaźnik strzałki u góry -->
+                    <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 drop-shadow-md pointer-events-none">
+                        <svg class="w-9 h-11 text-rose-600" viewBox="0 0 36 44" fill="currentColor">
+                            <path d="M18 44L3 12C1.2 8.3 3.9 4 8 4h20c4.1 0 6.8 4.3 5 8L18 44z" stroke="#ffffff" stroke-width="3" />
+                            <circle cx="18" cy="13" r="4" fill="#ffffff" />
+                        </svg>
+                    </div>
+
+                    <!-- Płótno Canvas rysowane dynamicznie -->
+                    <div class="w-full h-full rounded-full wheel-shadow overflow-hidden bg-slate-100">
+                        <canvas id="wheelCanvas"></canvas>
+                    </div>
+
+                    <!-- Środkowy przycisk kręcenia -->
+                    <button
+                            id="centerSpinBtn"
+                            type="button"
+                            aria-label="Zakręć kołem"
+                            class="absolute z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white hover:bg-indigo-50 active:scale-95 text-slate-900 font-extrabold text-xs sm:text-sm tracking-tight shadow-xl border-4 border-indigo-600 flex flex-col items-center justify-center transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                    >
+                        <span class="text-lg sm:text-xl leading-none mb-0.5">🎯</span>
+                        <span id="centerSpinLabel">KRĘĆ</span>
+                    </button>
+                </div>
+
+                <!-- Główny przycisk akcji pod kołem -->
+                <div class="w-full max-w-md mt-4 flex flex-col items-center gap-2.5">
+                    <button
+                            id="mainSpinBtn"
+                            type="button"
+                            class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
+                    >
+                        Zakręć kołem i wylosuj osobę
+                    </button>
+                    <p id="spinStatusHint" class="text-xs text-center text-slate-500">
+                        Wybierz swoje konto powyżej, aby rozpocząć losowanie.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Sekcja statusu konta i wyniku -->
+            <div class="lg:col-span-5 space-y-6">
+                <!-- Karta wyniku wylosowania -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-3">Twój wynik losowania</h3>
+
+                    <!-- Brak zalogowanego użytkownika -->
+                    <div id="noUserResultState" class="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-6 text-center">
+                        <div class="text-3xl mb-2">🔐</div>
+                        <p class="text-sm font-semibold text-slate-700">Nie wybrano jeszcze konta</p>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Kliknij swoje imię na liście powyżej, aby zobaczyć status swojego losowania.
+                        </p>
+                    </div>
+
+                    <!-- Zalogowany użytkownik jeszcze nie losował -->
+                    <div id="notSpunYetState" class="hidden rounded-xl bg-indigo-50/70 border border-indigo-200/70 p-6 text-center">
+                        <div class="text-3xl mb-2">✨</div>
+                        <p class="text-sm font-bold text-indigo-950" id="readyToSpinText">Gotowy do losowania!</p>
+                        <p class="text-xs text-indigo-700/80 mt-1">
+                            Zakręć kołem, aby przypisać sobie dokładnie jedną wolną osobę (inną niż Ty).
+                        </p>
+                    </div>
+
+                    <!-- Zalogowany użytkownik już wylosował -->
+                    <div id="alreadySpunState" class="hidden rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-5">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-white/80 px-2.5 py-1 rounded-full border border-emerald-200/70">
+                  ✓ Wylosowano
+                </span>
+                            <button
+                                    id="toggleRevealBtn"
+                                    type="button"
+                                    class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 bg-white/90 hover:bg-white px-3 py-1.5 rounded-lg border border-emerald-200 transition flex items-center gap-1.5"
+                            >
+                                <span id="revealIcon">🙈</span>
+                                <span id="revealText">Ukryj</span>
+                            </button>
+                        </div>
+
+                        <p class="text-xs text-emerald-800/80 font-medium">Przypisana osoba dla konta <strong id="resultOwnerName"></strong>:</p>
+                        <div
+                                id="revealedTargetBox"
+                                class="mt-2 py-3.5 px-4 rounded-xl bg-white border border-emerald-200/90 text-center shadow-sm"
+                        >
+                            <div id="targetPersonDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                                —
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-emerald-800/70 mt-3">
+                            Każda osoba ma przypisaną tylko jedną osobę i nikt nie może być wylosowany dwa razy.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Karta podsumowania losowania -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-slate-900">Postęp losowania grupy</h3>
+                        <span id="progressCounter" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+                0 / 0
+              </span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-4">
+                        <div id="progressBarFill" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <ul id="participantsStatusList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== WIDOK 2: PANEL ORGANIZATORA ==================== -->
+    <section id="adminView" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Dodawanie uczestników -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+            Zarządzanie listą
+          </span>
+                <h2 class="text-lg font-bold text-slate-900 mt-2">Dodaj nową osobę</h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                    Dodaj uczestników (minimum 2 osoby, aby losowanie bez wylosowania samego siebie było możliwe). PIN jest opcjonalny.
+                </p>
+
+                <form id="addParticipantForm" class="mt-4 space-y-3.5">
+                    <div>
+                        <label for="newParticipantName" class="block text-xs font-semibold text-slate-700 mb-1">
+                            Imię / nazwa uczestnika *
+                        </label>
+                        <input
+                                id="newParticipantName"
+                                type="text"
+                                required
+                                maxlength="36"
+                                placeholder="np. Anna Kowalska"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
+                        />
+                    </div>
+
+                    <div>
+                        <label for="newParticipantPin" class="block text-xs font-semibold text-slate-700 mb-1">
+                            Opcjonalny kod PIN (ochrona konta)
+                        </label>
+                        <input
+                                id="newParticipantPin"
+                                type="text"
+                                maxlength="12"
+                                placeholder="np. 1234 (zostaw puste dla braku PIN-u)"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
+                        />
+                    </div>
+
+                    <button
+                            type="submit"
+                            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2"
+                    >
+                        <span>➕</span>
+                        <span>Dodaj osobę do listy</span>
+                    </button>
+                </form>
+
+                <!-- Szybkie akcje organizatora -->
+                <div class="mt-6 pt-5 border-t border-slate-100 space-y-2.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Akcje losowania i danych</h3>
+
+                    <button
+                            id="resetDrawBtn"
+                            type="button"
+                            class="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                    >
+                        <span>🔄</span>
+                        <span>Resetuj tylko wyniki losowania</span>
+                    </button>
+
+                    <button
+                            id="loadDemoDataBtn"
+                            type="button"
+                            class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                    >
+                        <span>👥</span>
+                        <span>Wczytaj przykładową grupę (6 osób)</span>
+                    </button>
+
+                    <button
+                            id="clearAllDataBtn"
+                            type="button"
+                            class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                    >
+                        <span>🗑️</span>
+                        <span>Wyczyść wszystkich uczestników</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lista uczestników i status ich kont / losowań -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Lista uczestników i kont</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">
+                            Możesz usuwać osoby lub edytować ich PIN. Pamiętaj: w trakcie aktywnego losowania zmiana listy resetuje przypisania, aby zachować poprawną permutację 1-na-1.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="adminParticipantsList" class="space-y-3"></div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<!-- Stopka informacyjna -->
+<footer class="bg-white border-t border-slate-200/80 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span>Zapis współdzielony w Netlify (<code class="text-slate-700">/.netlify/functions/state</code>) + kopia w <code class="text-slate-700">localStorage</code></span>
+        <span id="netlifySyncStatus" class="font-semibold text-slate-700">Stan połączenia: sprawdzanie...</span>
+    </div>
+</footer>
+
+<script>
+    /**
+     * Aplikacja: Koło Fortuny Losowania Osób (Secret Santa / 1-na-1 bez powtórzeń)
+     * Zapis współdzielony: wysyła i pobiera wspólny stan przez /.netlify/functions/state (Netlify Blobs),
+     * z lokalną kopią zapasową w localStorage oraz czytelnym wskaźnikiem połączenia.
+     */
+
+    (function () {
+        'use strict';
+
+        const STORAGE_KEY = 'kolo_fortuny_losowanie_v1';
+        const NETLIFY_STATE_ENDPOINT = '/.netlify/functions/state';
+
+        const WHEEL_COLORS = [
+            '#4f46e5',
+            '#0ea5e9',
+            '#10b981',
+            '#f59e0b',
+            '#ec4899',
+            '#8b5cf6',
+            '#14b8a6',
+            '#f97316',
+            '#e11d48',
+            '#6366f1',
+        ];
+
+        function createDefaultState() {
+            const demoNames = ['Kasia', 'Marek', 'Zosia', 'Tomek', 'Ola', 'Piotr'];
+            const participants = demoNames.map((name, idx) => ({
+                id: 'p_' + (idx + 1) + '_' + Math.random().toString(36).slice(2, 7),
+                name,
+                pin: '',
+                assignedToId: null,
+            }));
+
+            return {
+                participants,
+                plannedPermutation: generateDerangementMap(participants),
+                currentUserId: null,
+                unlockedUserIds: [],
+                isResultHidden: false,
+            };
+        }
+
+        function normalizeState(rawObj) {
+            if (!rawObj || !Array.isArray(rawObj.participants)) {
+                return createDefaultState();
+            }
+            return {
+                participants: rawObj.participants,
+                plannedPermutation: rawObj.plannedPermutation && typeof rawObj.plannedPermutation === 'object'
+                    ? rawObj.plannedPermutation
+                    : generateDerangementMap(rawObj.participants),
+                currentUserId: rawObj.currentUserId || null,
+                unlockedUserIds: Array.isArray(rawObj.unlockedUserIds) ? rawObj.unlockedUserIds : [],
+                isResultHidden: Boolean(rawObj.isResultHidden),
+            };
+        }
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) {
+                    const initial = createDefaultState();
+                    saveLocalState(initial);
+                    return initial;
+                }
+                return normalizeState(JSON.parse(raw));
+            } catch (err) {
+                console.error('Błąd odczytu stanu z localStorage:', err);
+                return createDefaultState();
+            }
+        }
+
+        function saveLocalState(nextState) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+            } catch (err) {
+                console.error('Błąd zapisu stanu do localStorage:', err);
+                showToast('Nie udało się zapisać danych w przeglądarce.', 'error');
+            }
+        }
+
+        /**
+         * Aktualizuje widoczny stan połączenia z Netlify w nagłówku oraz stopce.
+         * status: 'connecting' | 'connected' | 'offline'
+         */
+        function setConnectionStatus(status, labelText) {
+            const footerEl = document.getElementById('netlifySyncStatus');
+            const badgeEl = document.getElementById('headerConnectionBadge');
+            const dotEl = document.getElementById('headerConnectionDot');
+            const textEl = document.getElementById('headerConnectionText');
+
+            if (footerEl) {
+                footerEl.textContent = labelText;
+            }
+            if (textEl) {
+                textEl.textContent = labelText;
+            }
+            if (!badgeEl || !dotEl) return;
+
+            badgeEl.classList.remove(
+                'bg-slate-100', 'text-slate-700', 'border-slate-200',
+                'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
+                'bg-rose-50', 'text-rose-800', 'border-rose-200'
+            );
+            dotEl.classList.remove('bg-amber-400', 'bg-emerald-500', 'bg-rose-500', 'animate-pulse');
+
+            if (status === 'connected') {
+                badgeEl.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+                dotEl.classList.add('bg-emerald-500');
+            } else if (status === 'offline') {
+                badgeEl.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+                dotEl.classList.add('bg-rose-500');
+            } else {
+                badgeEl.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+                dotEl.classList.add('bg-amber-400', 'animate-pulse');
+            }
+        }
+
+        async function loadStateFromNetlify() {
+            setConnectionStatus('connecting', 'Połączono: sprawdzanie Netlify...');
+            try {
+                const res = await fetch(NETLIFY_STATE_ENDPOINT, {
+                    method: 'GET',
+                    cache: 'no-store',
+                });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                const remoteData = await res.json();
+                if (!Array.isArray(remoteData.participants) || remoteData.participants.length === 0) {
+                    const local = loadLocalState();
+                    state = normalizeState(local);
+                    saveLocalState(state);
+                    await saveStateToNetlify(state, true);
+                    setConnectionStatus('connected', 'Połączono z Netlify');
+                    return;
+                }
+
+                state = normalizeState(remoteData);
+                saveLocalState(state);
+                setConnectionStatus('connected', 'Połączono z Netlify');
+            } catch (err) {
+                state = loadLocalState();
+                setConnectionStatus('offline', 'Brak połączenia z Netlify (tryb lokalny)');
+            }
+        }
+
+        async function saveStateToNetlify(nextState, silent = false) {
+            setConnectionStatus('connecting', 'Zapisywanie w Netlify...');
+            try {
+                const res = await fetch(NETLIFY_STATE_ENDPOINT, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(nextState),
+                });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                setConnectionStatus('connected', 'Połączono z Netlify (zapisano)');
+            } catch (err) {
+                setConnectionStatus('offline', 'Brak połączenia z Netlify (zapis lokalny)');
+                if (!silent) {
+                    showToast('Zapisano lokalnie — brak połączenia z zapisem w Netlify.', 'warning');
+                }
+            }
+        }
+
+        function persistState(nextState) {
+            saveLocalState(nextState);
+            void saveStateToNetlify(nextState);
+        }
+
+        let state = loadLocalState();
+        let activeTab = 'player';
+        let isSpinning = false;
+        let wheelAngle = 0;
+        let animationFrameId = null;
+
+        const navPlayerBtn = document.getElementById('navPlayerBtn');
+        const navAdminBtn = document.getElementById('navAdminBtn');
+        const playerView = document.getElementById('playerView');
+        const adminView = document.getElementById('adminView');
+        const participantsCountBadge = document.getElementById('participantsCountBadge');
+
+        const userSelectGrid = document.getElementById('userSelectGrid');
+        const activeUserPill = document.getElementById('activeUserPill');
+        const activeUserInitials = document.getElementById('activeUserInitials');
+        const activeUserNameLabel = document.getElementById('activeUserNameLabel');
+        const logoutBtn = document.getElementById('logoutBtn');
+
+        const pinAuthBox = document.getElementById('pinAuthBox');
+        const pinAuthForm = document.getElementById('pinAuthForm');
+        const pinTargetName = document.getElementById('pinTargetName');
+        const pinInput = document.getElementById('pinInput');
+
+        const wheelCanvas = document.getElementById('wheelCanvas');
+        const centerSpinBtn = document.getElementById('centerSpinBtn');
+        const centerSpinLabel = document.getElementById('centerSpinLabel');
+        const mainSpinBtn = document.getElementById('mainSpinBtn');
+        const spinStatusHint = document.getElementById('spinStatusHint');
+
+        const noUserResultState = document.getElementById('noUserResultState');
+        const notSpunYetState = document.getElementById('notSpunYetState');
+        const alreadySpunState = document.getElementById('alreadySpunState');
+        const readyToSpinText = document.getElementById('readyToSpinText');
+        const resultOwnerName = document.getElementById('resultOwnerName');
+        const targetPersonDisplay = document.getElementById('targetPersonDisplay');
+        const toggleRevealBtn = document.getElementById('toggleRevealBtn');
+        const revealIcon = document.getElementById('revealIcon');
+        const revealText = document.getElementById('revealText');
+
+        const progressCounter = document.getElementById('progressCounter');
+        const progressBarFill = document.getElementById('progressBarFill');
+        const participantsStatusList = document.getElementById('participantsStatusList');
+
+        const addParticipantForm = document.getElementById('addParticipantForm');
+        const newParticipantName = document.getElementById('newParticipantName');
+        const newParticipantPin = document.getElementById('newParticipantPin');
+        const resetDrawBtn = document.getElementById('resetDrawBtn');
+        const loadDemoDataBtn = document.getElementById('loadDemoDataBtn');
+        const clearAllDataBtn = document.getElementById('clearAllDataBtn');
+        const adminParticipantsList = document.getElementById('adminParticipantsList');
+        const toastContainer = document.getElementById('toastContainer');
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const styles = {
+                info: 'bg-slate-900 text-white border-slate-700',
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                warning: 'bg-amber-500 text-slate-950 border-amber-400',
+            };
+            toast.className = `pointer-events-auto animate-pop-in px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold ${styles[type] || styles.info}`;
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 260);
+            }, 3200);
+        }
+
+        function getParticipantById(id) {
+            return state.participants.find((p) => p.id === id) || null;
+        }
+
+        function getInitials(name) {
+            const parts = (name || '').trim().split(/\s+/);
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
+        function isUserUnlocked(user) {
+            if (!user) return false;
+            if (!user.pin || user.pin.trim() === '') return true;
+            return state.unlockedUserIds.includes(user.id);
+        }
+
+        function generateDerangementMap(participants, existingMap = {}) {
+            const ids = participants.map((p) => p.id);
+            const n = ids.length;
+            const result = {};
+
+            if (n < 2) {
+                return result;
+            }
+
+            const alreadyAssignedTargets = new Set();
+            for (const p of participants) {
+                if (p.assignedToId && ids.includes(p.assignedToId) && p.assignedToId !== p.id) {
+                    result[p.id] = p.assignedToId;
+                    alreadyAssignedTargets.add(p.assignedToId);
+                }
+            }
+
+            const remainingDrawers = ids.filter((id) => !result[id]);
+            const remainingTargets = ids.filter((id) => !alreadyAssignedTargets.has(id));
+
+            for (let attempt = 0; attempt < 250; attempt++) {
+                const pool = [...remainingTargets];
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+
+                let valid = true;
+                const candidate = { ...result };
+                for (let i = 0; i < remainingDrawers.length; i++) {
+                    const drawer = remainingDrawers[i];
+                    const target = pool[i];
+                    if (drawer === target) {
+                        valid = false;
+                        break;
+                    }
+                    candidate[drawer] = target;
+                }
+
+                if (valid) {
+                    return candidate;
+                }
+            }
+
+            const fallbackTargets = [...remainingTargets];
+            for (const drawer of remainingDrawers) {
+                let chosenIdx = fallbackTargets.findIndex((t) => t !== drawer);
+                if (chosenIdx === -1) {
+                    chosenIdx = 0;
+                }
+                const [picked] = fallbackTargets.splice(chosenIdx, 1);
+                if (picked === drawer) {
+                    const prevDrawer = remainingDrawers.find((d) => result[d] && result[d] !== drawer && picked !== d);
+                    if (prevDrawer) {
+                        const temp = result[prevDrawer];
+                        result[prevDrawer] = picked;
+                        result[drawer] = temp;
+                    } else {
+                        result[drawer] = picked;
+                    }
+                } else {
+                    result[drawer] = picked;
+                }
+            }
+
+            return result;
+        }
+
+        function ensureTargetForUser(userId) {
+            const takenByOthers = new Set(
+                state.participants
+                    .filter((p) => p.id !== userId && p.assignedToId)
+                    .map((p) => p.assignedToId)
+            );
+
+            let targetId = state.plannedPermutation[userId];
+            const isTargetValid =
+                targetId &&
+                targetId !== userId &&
+                !takenByOthers.has(targetId) &&
+                Boolean(getParticipantById(targetId));
+
+            if (!isTargetValid) {
+                state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
+                targetId = state.plannedPermutation[userId];
+                persistState(state);
+            }
+
+            return targetId;
+        }
+
+        function resizeCanvasToDisplaySize() {
+            const rect = wheelCanvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const size = Math.max(120, Math.round(rect.width));
+            if (wheelCanvas.width !== size * dpr || wheelCanvas.height !== size * dpr) {
+                wheelCanvas.width = size * dpr;
+                wheelCanvas.height = size * dpr;
+            }
+            return { size, dpr };
+        }
+
+        function drawWheel() {
+            const ctx = wheelCanvas.getContext('2d');
+            if (!ctx) return;
+
+            const { size, dpr } = resizeCanvasToDisplaySize();
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.clearRect(0, 0, size, size);
+
+            const cx = size / 2;
+            const cy = size / 2;
+            const radius = size / 2 - 6;
+
+            const list = state.participants;
+            if (!list || list.length === 0) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fill();
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 14px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Dodaj uczestników w panelu', cx, cy - 42);
+                ctx.restore();
+                return;
+            }
+
+            const sliceAngle = (Math.PI * 2) / list.length;
+
+            for (let i = 0; i < list.length; i++) {
+                const person = list[i];
+                const startAngle = wheelAngle + i * sliceAngle;
+                const endAngle = startAngle + sliceAngle;
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+                ctx.fill();
+
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(startAngle + sliceAngle / 2);
+
+                const fontSize = list.length > 10 ? 11 : list.length > 7 ? 13 : 15;
+                ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+                ctx.shadowBlur = 4;
+
+                const maxTextWidth = radius * 0.58;
+                let label = person.name;
+                while (ctx.measureText(label).width > maxTextWidth && label.length > 2) {
+                    label = label.slice(0, -2) + '…';
+                }
+
+                ctx.fillText(label, radius - 18, 0);
+                ctx.restore();
+            }
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function computeTargetWheelAngle(targetIndex, currentAngle) {
+            const n = state.participants.length;
+            const sliceAngle = (Math.PI * 2) / n;
+            const pointerAngle = -Math.PI / 2;
+            const sectorCenterOffset = targetIndex * sliceAngle + sliceAngle / 2;
+
+            let desiredMod = (pointerAngle - sectorCenterOffset) % (Math.PI * 2);
+            if (desiredMod < 0) desiredMod += Math.PI * 2;
+
+            let currentMod = currentAngle % (Math.PI * 2);
+            if (currentMod < 0) currentMod += Math.PI * 2;
+
+            let delta = desiredMod - currentMod;
+            if (delta < 0) delta += Math.PI * 2;
+
+            const extraSpins = 6 + Math.floor(Math.random() * 3);
+            return currentAngle + extraSpins * Math.PI * 2 + delta;
+        }
+
+        function easeOutQuart(t) {
+            return 1 - Math.pow(1 - t, 4);
+        }
+
+        function handleSpinWheel() {
+            if (isSpinning) return;
+
+            const currentUser = getParticipantById(state.currentUserId);
+            if (!currentUser) {
+                showToast('Najpierw wybierz swoje konto na liście.', 'warning');
+                return;
+            }
+
+            if (!isUserUnlocked(currentUser)) {
+                showToast('Najpierw wpisz poprawny kod PIN, aby odblokować konto.', 'warning');
+                pinInput.focus();
+                return;
+            }
+
+            if (currentUser.assignedToId) {
+                showToast('To konto już wykonało swoje losowanie!', 'info');
+                return;
+            }
+
+            if (state.participants.length < 2) {
+                showToast('Potrzeba co najmniej 2 uczestników, aby przeprowadzić losowanie.', 'error');
+                return;
+            }
+
+            const targetId = ensureTargetForUser(currentUser.id);
+            const targetIndex = state.participants.findIndex((p) => p.id === targetId);
+            if (targetIndex === -1) {
+                showToast('Nie udało się wyznaczyć wolnej osoby. Zresetuj losowanie.', 'error');
+                return;
+            }
+
+            isSpinning = true;
+            updateSpinButtonsState();
+
+            const startAngle = wheelAngle;
+            const endAngle = computeTargetWheelAngle(targetIndex, startAngle);
+            const duration = 4200;
+            const startTime = performance.now();
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(1, elapsed / duration);
+                const eased = easeOutQuart(progress);
+
+                wheelAngle = startAngle + (endAngle - startAngle) * eased;
+                drawWheel();
+
+                if (progress < 1) {
+                    animationFrameId = requestAnimationFrame(step);
+                } else {
+                    wheelAngle = endAngle % (Math.PI * 2);
+                    drawWheel();
+                    finalizeDrawForUser(currentUser.id, targetId);
+                    isSpinning = false;
+                    updateSpinButtonsState();
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(step);
+        }
+
+        function finalizeDrawForUser(drawerId, targetId) {
+            const drawer = getParticipantById(drawerId);
+            const target = getParticipantById(targetId);
+            if (!drawer || !target) return;
+
+            drawer.assignedToId = target.id;
+            state.isResultHidden = false;
+            persistState(state);
+
+            renderAll();
+            showToast(`${drawer.name} wylosował(a) osobę: ${target.name}!`, 'success');
+        }
+
+        function switchTab(tabName) {
+            activeTab = tabName;
+            if (tabName === 'player') {
+                playerView.classList.remove('hidden');
+                adminView.classList.add('hidden');
+                navPlayerBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm';
+                navAdminBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+                drawWheel();
+            } else {
+                adminView.classList.remove('hidden');
+                playerView.classList.add('hidden');
+                navAdminBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm';
+                navPlayerBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+                renderAdminList();
+            }
+        }
+
+        function renderUserSelectionGrid() {
+            userSelectGrid.innerHTML = '';
+
+            if (state.participants.length === 0) {
+                userSelectGrid.innerHTML = `
+            <div class="col-span-full text-center py-6 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-300">
+              <p class="text-sm font-semibold text-slate-700">Brak uczestników na liście</p>
+              <p class="text-xs text-slate-500 mt-1">Przejdź do zakładki „Organizator”, aby dodać osoby.</p>
+            </div>
+          `;
+                return;
+            }
+
+            state.participants.forEach((person, idx) => {
+                const isSelected = state.currentUserId === person.id;
+                const hasDrawn = Boolean(person.assignedToId);
+                const hasPin = Boolean(person.pin && person.pin.trim() !== '');
+                const color = WHEEL_COLORS[idx % WHEEL_COLORS.length];
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.disabled = isSpinning;
+                btn.className = `group relative text-left p-3 rounded-xl border transition-all flex items-center gap-2.5 ${
+                    isSelected
+                        ? 'bg-indigo-50/90 border-indigo-500 ring-2 ring-indigo-500/20 shadow-sm'
+                        : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300'
+                } disabled:opacity-50 disabled:cursor-not-allowed`;
+
+                const avatar = document.createElement('div');
+                avatar.className = 'w-9 h-9 rounded-full text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm';
+                avatar.style.backgroundColor = color;
+                avatar.textContent = getInitials(person.name);
+
+                const info = document.createElement('div');
+                info.className = 'min-w-0 flex-1';
+
+                const nameEl = document.createElement('div');
+                nameEl.className = 'text-xs sm:text-sm font-bold text-slate-900 truncate';
+                nameEl.textContent = person.name;
+
+                const statusEl = document.createElement('div');
+                statusEl.className = 'text-[11px] font-medium flex items-center gap-1 mt-0.5';
+                if (hasDrawn) {
+                    statusEl.className += ' text-emerald-600';
+                    statusEl.textContent = '✓ Wylosował(a)';
+                } else {
+                    statusEl.className += ' text-slate-500';
+                    statusEl.textContent = hasPin ? '🔒 Chroniony PIN' : 'Do wylosowania';
+                }
+
+                info.appendChild(nameEl);
+                info.appendChild(statusEl);
+                btn.appendChild(avatar);
+                btn.appendChild(info);
+
+                btn.addEventListener('click', () => {
+                    if (isSpinning) return;
+                    state.currentUserId = person.id;
+                    state.isResultHidden = false;
+                    persistState(state);
+                    pinInput.value = '';
+                    renderAll();
+                    if (hasPin && !isUserUnlocked(person)) {
+                        setTimeout(() => pinInput.focus(), 50);
+                    }
+                });
+
+                userSelectGrid.appendChild(btn);
+            });
+        }
+
+        function renderCurrentUserPanel() {
+            const user = getParticipantById(state.currentUserId);
+
+            if (!user) {
+                activeUserPill.classList.add('hidden');
+                activeUserPill.classList.remove('flex');
+                pinAuthBox.classList.add('hidden');
+
+                noUserResultState.classList.remove('hidden');
+                noUserResultState.innerHTML = `
+            <div class="text-3xl mb-2">🔐</div>
+            <p class="text-sm font-semibold text-slate-700">Nie wybrano jeszcze konta</p>
+            <p class="text-xs text-slate-500 mt-1">
+              Kliknij swoje imię na liście powyżej, aby zobaczyć status swojego losowania.
+            </p>
+          `;
+                notSpunYetState.classList.add('hidden');
+                alreadySpunState.classList.add('hidden');
+                updateSpinButtonsState();
+                return;
+            }
+
+            activeUserPill.classList.remove('hidden');
+            activeUserPill.classList.add('flex');
+            activeUserInitials.textContent = getInitials(user.name);
+            activeUserNameLabel.textContent = user.name;
+
+            const unlocked = isUserUnlocked(user);
+            if (!unlocked) {
+                pinAuthBox.classList.remove('hidden');
+                pinTargetName.textContent = user.name;
+                noUserResultState.classList.remove('hidden');
+                noUserResultState.innerHTML = `
+            <div class="text-3xl mb-2">🔒</div>
+            <p class="text-sm font-bold text-slate-800">Konto zabezpieczone PIN-em</p>
+            <p class="text-xs text-slate-500 mt-1">Wpisz kod PIN, aby uzyskać dostęp do losowania i wyniku.</p>
+          `;
+                notSpunYetState.classList.add('hidden');
+                alreadySpunState.classList.add('hidden');
+                updateSpinButtonsState();
+                return;
+            }
+
+            pinAuthBox.classList.add('hidden');
+            noUserResultState.classList.add('hidden');
+
+            if (user.assignedToId) {
+                const target = getParticipantById(user.assignedToId);
+                notSpunYetState.classList.add('hidden');
+                alreadySpunState.classList.remove('hidden');
+                resultOwnerName.textContent = user.name;
+
+                if (state.isResultHidden) {
+                    targetPersonDisplay.textContent = '••••••••';
+                    targetPersonDisplay.className = 'text-xl sm:text-2xl font-extrabold text-slate-400 tracking-widest';
+                    revealIcon.textContent = '👁️';
+                    revealText.textContent = 'Odkryj';
+                } else {
+                    targetPersonDisplay.textContent = target ? target.name : 'Nieznana osoba';
+                    targetPersonDisplay.className = 'text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight';
+                    revealIcon.textContent = '🙈';
+                    revealText.textContent = 'Ukryj';
+                }
+            } else {
+                alreadySpunState.classList.add('hidden');
+                notSpunYetState.classList.remove('hidden');
+                readyToSpinText.textContent = `Cześć, ${user.name}! Czas na Twój rzut.`;
+            }
+
+            updateSpinButtonsState();
+        }
+
+        function updateSpinButtonsState() {
+            const user = getParticipantById(state.currentUserId);
+            const unlocked = user ? isUserUnlocked(user) : false;
+            const canSpin =
+                !isSpinning &&
+                Boolean(user) &&
+                unlocked &&
+                !user.assignedToId &&
+                state.participants.length >= 2;
+
+            centerSpinBtn.disabled = !canSpin;
+            mainSpinBtn.disabled = !canSpin;
+
+            if (isSpinning) {
+                centerSpinLabel.textContent = 'KRĘCI...';
+                mainSpinBtn.textContent = 'Koło jest w ruchu...';
+                spinStatusHint.textContent = 'Wskazówka na górze wskaże wylosowaną osobę.';
+            } else if (!user) {
+                centerSpinLabel.textContent = 'KRĘĆ';
+                mainSpinBtn.textContent = 'Wybierz konto, aby zakręcić';
+                spinStatusHint.textContent = 'Kliknij swoje imię w sekcji „Twoje konto” powyżej.';
+            } else if (!unlocked) {
+                centerSpinLabel.textContent = 'PIN';
+                mainSpinBtn.textContent = 'Odblokuj konto PIN-em';
+                spinStatusHint.textContent = `Konto ${user.name} wymaga podania kodu PIN.`;
+            } else if (state.participants.length < 2) {
+                centerSpinLabel.textContent = 'KRĘĆ';
+                mainSpinBtn.textContent = 'Dodaj min. 2 osoby';
+                spinStatusHint.textContent = 'Przejdź do zakładki Organizator i dodaj uczestników.';
+            } else if (user.assignedToId) {
+                centerSpinLabel.textContent = 'GOTOWE';
+                mainSpinBtn.textContent = 'Już wylosowano swoją osobę';
+                spinStatusHint.textContent = `Konto ${user.name} ma już przypisaną jedną osobę.`;
+            } else {
+                centerSpinLabel.textContent = 'KRĘĆ';
+                mainSpinBtn.textContent = `Zakręć kołem jako ${user.name}`;
+                spinStatusHint.textContent = 'Każda osoba losuje dokładnie jedną inną osobę.';
+            }
+        }
+
+        function renderGroupProgress() {
+            const total = state.participants.length;
+            const drawnCount = state.participants.filter((p) => Boolean(p.assignedToId)).length;
+            const pct = total > 0 ? Math.round((drawnCount / total) * 100) : 0;
+
+            participantsCountBadge.textContent = String(total);
+            progressCounter.textContent = `${drawnCount} / ${total}`;
+            progressBarFill.style.width = `${pct}%`;
+
+            participantsStatusList.innerHTML = '';
+            if (total === 0) {
+                participantsStatusList.innerHTML = `<li class="text-xs text-slate-500 text-center py-3">Brak uczestników.</li>`;
+                return;
+            }
+
+            state.participants.forEach((p) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs sm:text-sm';
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'font-semibold text-slate-800 truncate';
+                nameSpan.textContent = p.name;
+
+                const badge = document.createElement('span');
+                if (p.assignedToId) {
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 shrink-0';
+                    badge.textContent = 'Wylosował(a)';
+                } else {
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 shrink-0';
+                    badge.textContent = 'Oczekuje';
+                }
+
+                li.appendChild(nameSpan);
+                li.appendChild(badge);
+                participantsStatusList.appendChild(li);
+            });
+        }
+
+        function renderAdminList() {
+            adminParticipantsList.innerHTML = '';
+
+            if (state.participants.length === 0) {
+                adminParticipantsList.innerHTML = `
+            <div class="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-300">
+              <p class="text-sm font-semibold text-slate-700">Lista uczestników jest pusta</p>
+              <p class="text-xs text-slate-500 mt-1">Dodaj pierwszą osobę formularzem po lewej stronie lub wczytaj grupę testową.</p>
+            </div>
+          `;
+                return;
+            }
+
+            state.participants.forEach((person, index) => {
+                const row = document.createElement('div');
+                row.className = 'p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+
+                const left = document.createElement('div');
+                left.className = 'flex items-center gap-3 min-w-0';
+
+                const numBadge = document.createElement('div');
+                numBadge.className = 'w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0';
+                numBadge.textContent = String(index + 1);
+
+                const details = document.createElement('div');
+                details.className = 'min-w-0';
+
+                const titleRow = document.createElement('div');
+                titleRow.className = 'flex items-center gap-2 flex-wrap';
+
+                const nameText = document.createElement('span');
+                nameText.className = 'font-bold text-sm text-slate-900 truncate';
+                nameText.textContent = person.name;
+
+                const statusBadge = document.createElement('span');
+                if (person.assignedToId) {
+                    statusBadge.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700';
+                    statusBadge.textContent = '✓ Wylosował(a)';
+                } else {
+                    statusBadge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200/80 text-slate-700';
+                    statusBadge.textContent = 'Nie losował(a)';
+                }
+
+                titleRow.appendChild(nameText);
+                titleRow.appendChild(statusBadge);
+
+                const pinMeta = document.createElement('div');
+                pinMeta.className = 'text-xs text-slate-500 mt-0.5';
+                pinMeta.textContent = person.pin ? `PIN: ustawiony (${person.pin})` : 'PIN: brak (szybkie wejście)';
+
+                details.appendChild(titleRow);
+                details.appendChild(pinMeta);
+                left.appendChild(numBadge);
+                left.appendChild(details);
+
+                const actions = document.createElement('div');
+                actions.className = 'flex items-center gap-2 self-end sm:self-center shrink-0';
+
+                const editPinBtn = document.createElement('button');
+                editPinBtn.type = 'button';
+                editPinBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition';
+                editPinBtn.textContent = 'Zmień PIN';
+                editPinBtn.addEventListener('click', () => {
+                    openInlinePinEditor(row, person);
+                });
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition';
+                removeBtn.textContent = 'Usuń';
+                removeBtn.addEventListener('click', () => {
+                    removeParticipant(person.id);
+                });
+
+                actions.appendChild(editPinBtn);
+                actions.appendChild(removeBtn);
+
+                row.appendChild(left);
+                row.appendChild(actions);
+                adminParticipantsList.appendChild(row);
+            });
+        }
+
+        function openInlinePinEditor(containerRow, person) {
+            if (containerRow.querySelector('.inline-pin-form')) return;
+
+            const form = document.createElement('div');
+            form.className = 'inline-pin-form w-full mt-3 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 basis-full';
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 12;
+            input.value = person.pin || '';
+            input.placeholder = 'Nowy PIN (puste = usuń PIN)';
+            input.className = 'flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none bg-white';
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.className = 'px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition';
+            saveBtn.textContent = 'Zapisz PIN';
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold transition';
+            cancelBtn.textContent = 'Anuluj';
+
+            saveBtn.addEventListener('click', () => {
+                person.pin = input.value.trim();
+                state.unlockedUserIds = state.unlockedUserIds.filter((id) => id !== person.id);
+                persistState(state);
+                renderAll();
+                showToast(`Zaktualizowano PIN dla konta ${person.name}.`, 'success');
+            });
+
+            cancelBtn.addEventListener('click', () => {
+                form.remove();
+            });
+
+            form.appendChild(input);
+            form.appendChild(saveBtn);
+            form.appendChild(cancelBtn);
+            containerRow.appendChild(form);
+            input.focus();
+        }
+
+        function resetAssignmentsOnly() {
+            if (isSpinning) {
+                showToast('Poczekaj na zakończenie trwającego obrotu koła.', 'warning');
+                return;
+            }
+            state.participants.forEach((p) => {
+                p.assignedToId = null;
+            });
+            state.plannedPermutation = generateDerangementMap(state.participants);
+            state.isResultHidden = false;
+            persistState(state);
+            renderAll();
+            showToast('Wyniki losowania zostały zresetowane. Można losować od nowa!', 'success');
+        }
+
+        function removeParticipant(participantId) {
+            if (isSpinning) {
+                showToast('Poczekaj na zakończenie obrotu koła.', 'warning');
+                return;
+            }
+            const targetPerson = getParticipantById(participantId);
+            state.participants = state.participants.filter((p) => p.id !== participantId);
+
+            state.participants.forEach((p) => {
+                p.assignedToId = null;
+            });
+            state.plannedPermutation = generateDerangementMap(state.participants);
+            if (state.currentUserId === participantId) {
+                state.currentUserId = null;
+            }
+            state.unlockedUserIds = state.unlockedUserIds.filter((id) => id !== participantId);
+            persistState(state);
+            renderAll();
+            if (targetPerson) {
+                showToast(`Usunięto osobę: ${targetPerson.name}. Losowanie przygotowano na nowo.`, 'info');
+            }
+        }
+
+        function renderAll() {
+            renderUserSelectionGrid();
+            renderCurrentUserPanel();
+            renderGroupProgress();
+            if (activeTab === 'admin') {
+                renderAdminList();
+            }
+            drawWheel();
+        }
+
+        navPlayerBtn.addEventListener('click', () => switchTab('player'));
+        navAdminBtn.addEventListener('click', () => switchTab('admin'));
+
+        logoutBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            state.currentUserId = null;
+            state.isResultHidden = false;
+            persistState(state);
+            renderAll();
+            showToast('Wylogowano z konta.', 'info');
+        });
+
+        pinAuthForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const user = getParticipantById(state.currentUserId);
+            if (!user) return;
+            const entered = pinInput.value.trim();
+            if (entered === (user.pin || '').trim()) {
+                if (!state.unlockedUserIds.includes(user.id)) {
+                    state.unlockedUserIds.push(user.id);
+                }
+                pinInput.value = '';
+                persistState(state);
+                renderAll();
+                showToast(`Odblokowano konto: ${user.name}`, 'success');
+            } else {
+                showToast('Nieprawidłowy kod PIN. Spróbuj ponownie.', 'error');
+                pinInput.focus();
+            }
+        });
+
+        centerSpinBtn.addEventListener('click', handleSpinWheel);
+        mainSpinBtn.addEventListener('click', handleSpinWheel);
+
+        toggleRevealBtn.addEventListener('click', () => {
+            state.isResultHidden = !state.isResultHidden;
+            persistState(state);
+            renderCurrentUserPanel();
+        });
+
+        addParticipantForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (isSpinning) {
+                showToast('Poczekaj na zakończenie obrotu koła.', 'warning');
+                return;
+            }
+            const name = newParticipantName.value.trim();
+            const pin = newParticipantPin.value.trim();
+
+            if (!name) {
+                showToast('Wpisz imię lub nazwę uczestnika.', 'warning');
+                return;
+            }
+
+            const duplicate = state.participants.some(
+                (p) => p.name.toLowerCase() === name.toLowerCase()
+            );
+            if (duplicate) {
+                showToast('Osoba o takim imieniu już znajduje się na liście.', 'warning');
+                return;
+            }
+
+            const newPerson = {
+                id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name,
+                pin,
+                assignedToId: null,
+            };
+
+            state.participants.push(newPerson);
+            state.participants.forEach((p) => {
+                p.assignedToId = null;
+            });
+            state.plannedPermutation = generateDerangementMap(state.participants);
+            persistState(state);
+
+            newParticipantName.value = '';
+            newParticipantPin.value = '';
+            renderAll();
+            showToast(`Dodano osobę: ${name}`, 'success');
+        });
+
+        resetDrawBtn.addEventListener('click', resetAssignmentsOnly);
+
+        loadDemoDataBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            state = createDefaultState();
+            persistState(state);
+            renderAll();
+            showToast('Wczytano przykładową grupę 6 osób.', 'success');
+        });
+
+        clearAllDataBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            state.participants = [];
+            state.plannedPermutation = {};
+            state.currentUserId = null;
+            state.unlockedUserIds = [];
+            state.isResultHidden = false;
+            persistState(state);
+            renderAll();
+            showToast('Wyczyszczono listę uczestników.', 'info');
+        });
+
+        window.addEventListener('resize', () => {
+            drawWheel();
+        });
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
+            renderAll();
+            await loadStateFromNetlify();
+            state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
+            renderAll();
+        });
+    })();
+</script>
+</body>
+</html>
