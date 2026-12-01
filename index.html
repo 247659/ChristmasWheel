@@ -46,11 +46,118 @@
             animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
+        /* Opadający śnieg i gwiazdki */
+        @keyframes snowFall {
+            0% {
+                transform: translate3d(0, -12vh, 0) rotate(0deg);
+                opacity: 0;
+            }
+            15% {
+                opacity: 0.85;
+            }
+            85% {
+                opacity: 0.85;
+            }
+            100% {
+                transform: translate3d(28px, 105vh, 0) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .snowflake {
+            position: fixed;
+            top: -12vh;
+            z-index: 5;
+            pointer-events: none;
+            user-select: none;
+            color: #94a3b8;
+            animation: snowFall linear infinite;
+        }
+
+        body.festive-mode .snowflake {
+            color: #e2e8f0;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+        }
+
+        /* Świąteczna girlanda lampek */
+        @keyframes bulbGlow {
+            0%, 100% {
+                opacity: 0.45;
+                transform: scale(0.92);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.12);
+            }
+        }
+
+        .holiday-string {
+            display: none;
+            justify-content: space-around;
+            align-items: center;
+            padding: 4px 12px 6px;
+            background: linear-gradient(to bottom, rgba(15, 23, 42, 0.04), transparent);
+            pointer-events: none;
+        }
+
+        body.festive-mode .holiday-string {
+            display: flex;
+        }
+
+        .holiday-bulb {
+            width: 10px;
+            height: 14px;
+            border-radius: 9999px;
+            animation: bulbGlow 1.6s ease-in-out infinite;
+        }
+
+        .holiday-bulb:nth-child(4n+1) { background: #ef4444; box-shadow: 0 0 10px #ef4444; animation-delay: 0s; }
+        .holiday-bulb:nth-child(4n+2) { background: #22c55e; box-shadow: 0 0 10px #22c55e; animation-delay: 0.4s; }
+        .holiday-bulb:nth-child(4n+3) { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; animation-delay: 0.8s; }
+        .holiday-bulb:nth-child(4n)   { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; animation-delay: 1.2s; }
+
+        /* Konfetti po wylosowaniu */
+        @keyframes confettiBurst {
+            0% {
+                transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8);
+                opacity: 1;
+            }
+            100% {
+                transform: translate3d(var(--dx, 0px), var(--dy, 180px), 0) rotate(var(--rot, 540deg)) scale(1);
+                opacity: 0;
+            }
+        }
+
+        .confetti-piece {
+            position: fixed;
+            z-index: 60;
+            pointer-events: none;
+            border-radius: 2px;
+            animation: confettiBurst 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
         .wheel-shadow {
             box-shadow:
                     0 20px 45px -12px rgba(15, 23, 42, 0.25),
                     0 0 0 8px rgba(255, 255, 255, 0.9),
                     0 0 0 11px rgba(99, 102, 241, 0.22);
+            transition: box-shadow 0.35s ease;
+        }
+
+        body.festive-mode .wheel-shadow {
+            box-shadow:
+                    0 22px 50px -10px rgba(220, 38, 38, 0.28),
+                    0 0 0 8px #fef2f2,
+                    0 0 0 12px rgba(22, 163, 74, 0.45),
+                    0 0 28px rgba(245, 158, 11, 0.45);
+        }
+
+        .festive-only {
+            display: none;
+        }
+
+        body.festive-mode .festive-only {
+            display: inline;
         }
 
         canvas#wheelCanvas {
@@ -62,13 +169,31 @@
         }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+<body class="festive-mode bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+<!-- Warstwa płatków śniegu -->
+<div id="snowLayer" aria-hidden="true" class="fixed inset-0 pointer-events-none z-[5] overflow-hidden"></div>
+
 <!-- Górny pasek nawigacji -->
 <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+    <!-- Świąteczna girlanda lampek (widoczna w trybie w pełni świątecznym) -->
+    <div id="holidayLights" aria-hidden="true" class="holiday-string">
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+        <span class="holiday-bulb"></span>
+    </div>
+
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
-                <!-- Ikona koła fortuny SVG -->
                 <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="9" />
                     <path d="M12 3v9l6.36 6.36" />
@@ -78,16 +203,26 @@
             </div>
             <div class="truncate">
                 <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
-                    Koło Fortuny <span class="text-indigo-600">Losowania</span>
+                    Koło Fortuny <span class="text-indigo-600">Losowania</span><span class="festive-only"> 🎄✨</span>
                 </h1>
                 <p class="text-xs text-slate-500 hidden sm:block">
-                    Każdy losuje dokładnie 1 osobę • Pełna para bez powtórzeń
+                    Każdy losuje dokładnie 1 osobę<span class="festive-only"> / prezent</span> • Pełna para bez powtórzeń
                 </p>
             </div>
         </div>
 
-        <!-- Stan połączenia + Przełączniki widoków -->
+        <!-- Przełącznik trybu świątecznego + stan połączenia + nawigacja -->
         <div class="flex items-center gap-2">
+            <button
+                    id="holidayModeToggleBtn"
+                    type="button"
+                    title="Przełącz między wersją normalną a w pełni świąteczną"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-300/80 bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 shrink-0"
+            >
+                <span id="holidayModeIcon">🎄</span>
+                <span id="holidayModeText" class="hidden sm:inline">W pełni świąteczna</span>
+            </button>
+
             <div
                     id="headerConnectionBadge"
                     title="Stan połączenia ze współdzielonym magazynem w Netlify"
@@ -120,11 +255,11 @@
     </div>
 </header>
 
-<!-- Kontener powiadomień (zamiast alert / confirm) -->
+<!-- Kontener powiadomień -->
 <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
 
 <!-- Główna treść aplikacji -->
-<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+<main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <!-- ==================== WIDOK 1: KONTO UŻYTKOWNIKA + KOŁO FORTUNY ==================== -->
     <section id="playerView" class="space-y-6">
         <!-- Pasek wyboru / logowania do konta -->
@@ -132,7 +267,7 @@
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
             <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
-              Krok 1 • Twoje konto
+              Krok 1 • Twoje konto<span class="festive-only"> ❄️</span>
             </span>
                     <h2 class="text-lg sm:text-xl font-bold text-slate-900 mt-2">
                         Wybierz swoje konto, aby zakręcić kołem
@@ -164,7 +299,7 @@
             <!-- Lista kafelków uczestników do wyboru -->
             <div id="userSelectGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5"></div>
 
-            <!-- Formularz PIN (widoczny gdy wybrano konto z PIN-em i nie odblokowano jeszcze sesji) -->
+            <!-- Formularz PIN -->
             <div id="pinAuthBox" class="hidden mt-5 pt-5 border-t border-slate-100">
                 <form id="pinAuthForm" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 max-w-md">
                     <div class="flex-1">
@@ -190,13 +325,14 @@
             </div>
         </div>
 
-        <!-- Główny układ: Koło fortuny (lewa/środek) + Panel wyniku/zasad (prawa) -->
+        <!-- Główny układ: Koło fortuny + Panel wyniku -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <!-- Sekcja koła fortuny -->
             <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-8 flex flex-col items-center">
                 <div class="w-full flex items-center justify-between mb-4">
                     <div>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Koło Wszystkich Uczestników</h3>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                            Koło Wszystkich Uczestników<span class="festive-only"> 🎁</span>
+                        </h3>
                         <p class="text-xs sm:text-sm text-slate-500">
                             Na kole kręcą się wszystkie osoby — wynik jest zawsze poprawny i bez duplikatów.
                         </p>
@@ -206,9 +342,7 @@
             </span>
                 </div>
 
-                <!-- Kontener koła ze wskaźnikiem na górze -->
                 <div class="relative w-full max-w-[360px] sm:max-w-[430px] aspect-square my-3 sm:my-4 flex items-center justify-center">
-                    <!-- Wskaźnik strzałki u góry -->
                     <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 drop-shadow-md pointer-events-none">
                         <svg class="w-9 h-11 text-rose-600" viewBox="0 0 36 44" fill="currentColor">
                             <path d="M18 44L3 12C1.2 8.3 3.9 4 8 4h20c4.1 0 6.8 4.3 5 8L18 44z" stroke="#ffffff" stroke-width="3" />
@@ -216,24 +350,21 @@
                         </svg>
                     </div>
 
-                    <!-- Płótno Canvas rysowane dynamicznie -->
                     <div class="w-full h-full rounded-full wheel-shadow overflow-hidden bg-slate-100">
                         <canvas id="wheelCanvas"></canvas>
                     </div>
 
-                    <!-- Środkowy przycisk kręcenia -->
                     <button
                             id="centerSpinBtn"
                             type="button"
                             aria-label="Zakręć kołem"
                             class="absolute z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white hover:bg-indigo-50 active:scale-95 text-slate-900 font-extrabold text-xs sm:text-sm tracking-tight shadow-xl border-4 border-indigo-600 flex flex-col items-center justify-center transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
                     >
-                        <span class="text-lg sm:text-xl leading-none mb-0.5">🎯</span>
+                        <span class="text-lg sm:text-xl leading-none mb-0.5" id="centerSpinEmoji">🎄</span>
                         <span id="centerSpinLabel">KRĘĆ</span>
                     </button>
                 </div>
 
-                <!-- Główny przycisk akcji pod kołem -->
                 <div class="w-full max-w-md mt-4 flex flex-col items-center gap-2.5">
                     <button
                             id="mainSpinBtn"
@@ -248,13 +379,12 @@
                 </div>
             </div>
 
-            <!-- Sekcja statusu konta i wyniku -->
             <div class="lg:col-span-5 space-y-6">
-                <!-- Karta wyniku wylosowania -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
-                    <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-3">Twój wynik losowania</h3>
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-3">
+                        Twój wynik losowania<span class="festive-only"> 🎁</span>
+                    </h3>
 
-                    <!-- Brak zalogowanego użytkownika -->
                     <div id="noUserResultState" class="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-6 text-center">
                         <div class="text-3xl mb-2">🔐</div>
                         <p class="text-sm font-semibold text-slate-700">Nie wybrano jeszcze konta</p>
@@ -263,7 +393,6 @@
                         </p>
                     </div>
 
-                    <!-- Zalogowany użytkownik jeszcze nie losował -->
                     <div id="notSpunYetState" class="hidden rounded-xl bg-indigo-50/70 border border-indigo-200/70 p-6 text-center">
                         <div class="text-3xl mb-2">✨</div>
                         <p class="text-sm font-bold text-indigo-950" id="readyToSpinText">Gotowy do losowania!</p>
@@ -272,11 +401,10 @@
                         </p>
                     </div>
 
-                    <!-- Zalogowany użytkownik już wylosował -->
                     <div id="alreadySpunState" class="hidden rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-5">
                         <div class="flex items-center justify-between gap-2 mb-3">
                 <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-white/80 px-2.5 py-1 rounded-full border border-emerald-200/70">
-                  ✓ Wylosowano
+                  ✓ Wylosowano<span class="festive-only"> 🎄</span>
                 </span>
                             <button
                                     id="toggleRevealBtn"
@@ -303,10 +431,11 @@
                     </div>
                 </div>
 
-                <!-- Karta podsumowania losowania -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
                     <div class="flex items-center justify-between mb-3">
-                        <h3 class="text-sm font-bold text-slate-900">Postęp losowania grupy</h3>
+                        <h3 class="text-sm font-bold text-slate-900">
+                            Postęp losowania grupy<span class="festive-only"> ❄️</span>
+                        </h3>
                         <span id="progressCounter" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
                 0 / 0
               </span>
@@ -322,117 +451,185 @@
 
     <!-- ==================== WIDOK 2: PANEL ORGANIZATORA ==================== -->
     <section id="adminView" class="hidden space-y-6">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <!-- Dodawanie uczestników -->
-            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
-          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
-            Zarządzanie listą
-          </span>
-                <h2 class="text-lg font-bold text-slate-900 mt-2">Dodaj nową osobę</h2>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                    Dodaj uczestników (minimum 2 osoby, aby losowanie bez wylosowania samego siebie było możliwe). PIN jest opcjonalny.
-                </p>
+        <div id="adminLockGate" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8 max-w-lg mx-auto">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+              Konto Organizatora • PIN 🔐
+            </span>
+            <h2 id="adminLockTitle" class="text-lg sm:text-xl font-bold text-slate-900 mt-2">
+                Zabezpieczenie PIN-em panelu Organizatora
+            </h2>
+            <p id="adminLockDesc" class="text-xs sm:text-sm text-slate-500 mt-1">
+                Wpisz kod PIN Organizatora, aby zarządzać uczestnikami i ustawieniami losowania.
+            </p>
 
-                <form id="addParticipantForm" class="mt-4 space-y-3.5">
-                    <div>
-                        <label for="newParticipantName" class="block text-xs font-semibold text-slate-700 mb-1">
-                            Imię / nazwa uczestnika *
-                        </label>
-                        <input
-                                id="newParticipantName"
-                                type="text"
-                                required
-                                maxlength="36"
-                                placeholder="np. Anna Kowalska"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
-                        />
-                    </div>
+            <form id="adminPinForm" class="mt-4 space-y-3.5">
+                <div>
+                    <label for="adminPinInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Kod PIN Organizatora (4–8 cyfr)
+                    </label>
+                    <input
+                            id="adminPinInput"
+                            type="password"
+                            inputmode="numeric"
+                            maxlength="8"
+                            placeholder="np. 2026"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
+                    />
+                </div>
+                <button
+                        type="submit"
+                        id="adminPinSubmitBtn"
+                        class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
+                >
+                    Odblokuj panel Organizatora
+                </button>
+            </form>
+        </div>
 
-                    <div>
-                        <label for="newParticipantPin" class="block text-xs font-semibold text-slate-700 mb-1">
-                            Opcjonalny kod PIN (ochrona konta)
-                        </label>
-                        <input
-                                id="newParticipantPin"
-                                type="text"
-                                maxlength="12"
-                                placeholder="np. 1234 (zostaw puste dla braku PIN-u)"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
-                        />
-                    </div>
-
+        <div id="adminPanelContent" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        🔓 Odblokowano
+                    </span>
+                    <span class="text-xs sm:text-sm text-slate-600">
+                        Panel Organizatora jest chroniony PIN-em.
+                    </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input
+                            id="changeAdminPinInput"
+                            type="password"
+                            inputmode="numeric"
+                            maxlength="8"
+                            placeholder="Nowy PIN (4–8 cyfr)"
+                            class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:border-indigo-500 outline-none"
+                    />
                     <button
-                            type="submit"
-                            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2"
-                    >
-                        <span>➕</span>
-                        <span>Dodaj osobę do listy</span>
-                    </button>
-                </form>
-
-                <!-- Szybkie akcje organizatora -->
-                <div class="mt-6 pt-5 border-t border-slate-100 space-y-2.5">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Akcje losowania i danych</h3>
-
-                    <button
-                            id="resetDrawBtn"
+                            id="changeAdminPinBtn"
                             type="button"
-                            class="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition"
                     >
-                        <span>🔄</span>
-                        <span>Resetuj tylko wyniki losowania</span>
+                        Zmień PIN
                     </button>
-
                     <button
-                            id="loadDemoDataBtn"
+                            id="lockAdminBtn"
                             type="button"
-                            class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
                     >
-                        <span>👥</span>
-                        <span>Wczytaj przykładową grupę (6 osób)</span>
-                    </button>
-
-                    <button
-                            id="clearAllDataBtn"
-                            type="button"
-                            class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
-                    >
-                        <span>🗑️</span>
-                        <span>Wyczyść wszystkich uczestników</span>
+                        Zablokuj panel
                     </button>
                 </div>
             </div>
 
-            <!-- Lista uczestników i status ich kont / losowań -->
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900">Lista uczestników i kont</h2>
-                        <p class="text-xs sm:text-sm text-slate-500">
-                            Możesz usuwać osoby lub edytować ich PIN. Pamiętaj: w trakcie aktywnego losowania zmiana listy resetuje przypisania, aby zachować poprawną permutację 1-na-1.
-                        </p>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+                Zarządzanie listą
+              </span>
+                    <h2 class="text-lg font-bold text-slate-900 mt-2">Dodaj nową osobę</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                        Dodaj uczestników (minimum 2 osoby, aby losowanie bez wylosowania samego siebie było możliwe). PIN jest opcjonalny.
+                    </p>
+
+                    <form id="addParticipantForm" class="mt-4 space-y-3.5">
+                        <div>
+                            <label for="newParticipantName" class="block text-xs font-semibold text-slate-700 mb-1">
+                                Imię / nazwa uczestnika *
+                            </label>
+                            <input
+                                    id="newParticipantName"
+                                    type="text"
+                                    required
+                                    maxlength="36"
+                                    placeholder="np. Anna Kowalska"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
+                            />
+                        </div>
+
+                        <div>
+                            <label for="newParticipantPin" class="block text-xs font-semibold text-slate-700 mb-1">
+                                Opcjonalny kod PIN (ochrona konta)
+                            </label>
+                            <input
+                                    id="newParticipantPin"
+                                    type="text"
+                                    maxlength="12"
+                                    placeholder="np. 1234 (zostaw puste dla braku PIN-u)"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition"
+                            />
+                        </div>
+
+                        <button
+                                type="submit"
+                                class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2"
+                        >
+                            <span>➕</span>
+                            <span>Dodaj osobę do listy</span>
+                        </button>
+                    </form>
+
+                    <div class="mt-6 pt-5 border-t border-slate-100 space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Akcje losowania i danych</h3>
+
+                        <button
+                                id="resetDrawBtn"
+                                type="button"
+                                class="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                        >
+                            <span>🔄</span>
+                            <span>Resetuj tylko wyniki losowania</span>
+                        </button>
+
+                        <button
+                                id="loadDemoDataBtn"
+                                type="button"
+                                class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                        >
+                            <span>👥</span>
+                            <span>Wczytaj przykładową grupę (6 osób)</span>
+                        </button>
+
+                        <button
+                                id="clearAllDataBtn"
+                                type="button"
+                                class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
+                        >
+                            <span>🗑️</span>
+                            <span>Wyczyść wszystkich uczestników</span>
+                        </button>
                     </div>
                 </div>
 
-                <div id="adminParticipantsList" class="space-y-3"></div>
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Lista uczestników i kont</h2>
+                            <p class="text-xs sm:text-sm text-slate-500">
+                                Możesz usuwać osoby lub edytować ich PIN. Pamiętaj: w trakcie aktywnego losowania zmiana listy resetuje przypisania, aby zachować poprawną permutację 1-na-1.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="adminParticipantsList" class="space-y-3"></div>
+                </div>
             </div>
         </div>
     </section>
 </main>
 
 <!-- Stopka informacyjna -->
-<footer class="bg-white border-t border-slate-200/80 py-4 mt-8">
+<footer class="relative z-10 bg-white border-t border-slate-200/80 py-4 mt-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-        <span>Zapis współdzielony w Netlify (<code class="text-slate-700">/.netlify/functions/state</code>) + kopia w <code class="text-slate-700">localStorage</code></span>
+        <span><span class="festive-only">🎄 </span>Zapis współdzielony w Netlify (<code class="text-slate-700">/.netlify/functions/state</code>) + kopia w <code class="text-slate-700">localStorage</code></span>
         <span id="netlifySyncStatus" class="font-semibold text-slate-700">Stan połączenia: sprawdzanie...</span>
     </div>
 </footer>
 
 <script>
     /**
-     * Aplikacja: Koło Fortuny Losowania Osób (Secret Santa / 1-na-1 bez powtórzeń)
-     * Zapis współdzielony: wysyła i pobiera wspólny stan przez /.netlify/functions/state (Netlify Blobs),
-     * z lokalną kopią zapasową w localStorage oraz czytelnym wskaźnikiem połączenia.
+     * Koło Fortuny — Losowanie Osób / Świąteczne Prezenty
+     * Zapis w Netlify + PIN Organizatora + przełącznik: wersja normalna / w pełni świąteczna.
      */
 
     (function () {
@@ -440,6 +637,8 @@
 
         const STORAGE_KEY = 'kolo_fortuny_losowanie_v1';
         const NETLIFY_STATE_ENDPOINT = '/.netlify/functions/state';
+        const SESSION_ADMIN_UNLOCKED_KEY = 'kolo_fortuny_admin_unlocked_v1';
+        const HOLIDAY_MODE_KEY = 'kolo_fortuny_holiday_mode_v1';
 
         const WHEEL_COLORS = [
             '#4f46e5',
@@ -454,6 +653,8 @@
             '#6366f1',
         ];
 
+        const CONFETTI_COLORS = ['#ef4444', '#10b981', '#f59e0b', '#6366f1', '#ec4899', '#0ea5e9'];
+
         function createDefaultState() {
             const demoNames = ['Kasia', 'Marek', 'Zosia', 'Tomek', 'Ola', 'Piotr'];
             const participants = demoNames.map((name, idx) => ({
@@ -466,6 +667,7 @@
             return {
                 participants,
                 plannedPermutation: generateDerangementMap(participants),
+                organizerPinHash: null,
                 currentUserId: null,
                 unlockedUserIds: [],
                 isResultHidden: false,
@@ -481,6 +683,7 @@
                 plannedPermutation: rawObj.plannedPermutation && typeof rawObj.plannedPermutation === 'object'
                     ? rawObj.plannedPermutation
                     : generateDerangementMap(rawObj.participants),
+                organizerPinHash: rawObj.organizerPinHash || null,
                 currentUserId: rawObj.currentUserId || null,
                 unlockedUserIds: Array.isArray(rawObj.unlockedUserIds) ? rawObj.unlockedUserIds : [],
                 isResultHidden: Boolean(rawObj.isResultHidden),
@@ -511,10 +714,19 @@
             }
         }
 
-        /**
-         * Aktualizuje widoczny stan połączenia z Netlify w nagłówku oraz stopce.
-         * status: 'connecting' | 'connected' | 'offline'
-         */
+        async function hashPin(pin) {
+            const clean = String(pin || '').trim();
+            const encoder = new TextEncoder();
+            const digest = await crypto.subtle.digest('SHA-256', encoder.encode(clean));
+            return Array.from(new Uint8Array(digest))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+
+        function isValidPin(pin) {
+            return /^\d{4,8}$/.test(String(pin || '').trim());
+        }
+
         function setConnectionStatus(status, labelText) {
             const footerEl = document.getElementById('netlifySyncStatus');
             const badgeEl = document.getElementById('headerConnectionBadge');
@@ -568,7 +780,11 @@
                     return;
                 }
 
-                state = normalizeState(remoteData);
+                const localFallback = loadLocalState();
+                state = normalizeState({
+                    ...remoteData,
+                    organizerPinHash: remoteData.organizerPinHash || localFallback.organizerPinHash || null,
+                });
                 saveLocalState(state);
                 setConnectionStatus('connected', 'Połączono z Netlify');
             } catch (err) {
@@ -603,16 +819,35 @@
         }
 
         let state = loadLocalState();
+        let isFestiveMode = localStorage.getItem(HOLIDAY_MODE_KEY) !== 'normal';
+        let isAdminUnlocked = sessionStorage.getItem(SESSION_ADMIN_UNLOCKED_KEY) === 'true';
         let activeTab = 'player';
         let isSpinning = false;
         let wheelAngle = 0;
         let animationFrameId = null;
+
+        const snowLayer = document.getElementById('snowLayer');
+        const holidayModeToggleBtn = document.getElementById('holidayModeToggleBtn');
+        const holidayModeIcon = document.getElementById('holidayModeIcon');
+        const holidayModeText = document.getElementById('holidayModeText');
+        const centerSpinEmoji = document.getElementById('centerSpinEmoji');
 
         const navPlayerBtn = document.getElementById('navPlayerBtn');
         const navAdminBtn = document.getElementById('navAdminBtn');
         const playerView = document.getElementById('playerView');
         const adminView = document.getElementById('adminView');
         const participantsCountBadge = document.getElementById('participantsCountBadge');
+
+        const adminLockGate = document.getElementById('adminLockGate');
+        const adminPanelContent = document.getElementById('adminPanelContent');
+        const adminLockTitle = document.getElementById('adminLockTitle');
+        const adminLockDesc = document.getElementById('adminLockDesc');
+        const adminPinForm = document.getElementById('adminPinForm');
+        const adminPinInput = document.getElementById('adminPinInput');
+        const adminPinSubmitBtn = document.getElementById('adminPinSubmitBtn');
+        const changeAdminPinInput = document.getElementById('changeAdminPinInput');
+        const changeAdminPinBtn = document.getElementById('changeAdminPinBtn');
+        const lockAdminBtn = document.getElementById('lockAdminBtn');
 
         const userSelectGrid = document.getElementById('userSelectGrid');
         const activeUserPill = document.getElementById('activeUserPill');
@@ -653,6 +888,66 @@
         const clearAllDataBtn = document.getElementById('clearAllDataBtn');
         const adminParticipantsList = document.getElementById('adminParticipantsList');
         const toastContainer = document.getElementById('toastContainer');
+
+        function rebuildSnowflakes() {
+            if (!snowLayer) return;
+            snowLayer.innerHTML = '';
+            const flakesCount = isFestiveMode ? 28 : 8;
+            for (let i = 0; i < flakesCount; i++) {
+                const flake = document.createElement('span');
+                flake.className = 'snowflake';
+                flake.textContent = isFestiveMode && i % 4 === 0 ? '✦' : '❄';
+                flake.style.left = `${(i * 100) / flakesCount + (i % 3) * 1.5}%`;
+                flake.style.fontSize = `${(isFestiveMode ? 12 : 10) + (i % 4) * 4}px`;
+                flake.style.animationDuration = `${8 + (i % 7) * 2}s`;
+                flake.style.animationDelay = `-${(i % 8) * 1.5}s`;
+                snowLayer.appendChild(flake);
+            }
+        }
+
+        function applyHolidayModeUI() {
+            if (isFestiveMode) {
+                document.body.classList.add('festive-mode');
+                holidayModeIcon.textContent = '🎄';
+                holidayModeText.textContent = 'W pełni świąteczna';
+                centerSpinEmoji.textContent = '🎄';
+            } else {
+                document.body.classList.remove('festive-mode');
+                holidayModeIcon.textContent = '✨';
+                holidayModeText.textContent = 'Wersja normalna';
+                centerSpinEmoji.textContent = '🎯';
+            }
+            rebuildSnowflakes();
+            updateSpinButtonsState();
+        }
+
+        function triggerConfetti() {
+            const piecesCount = isFestiveMode ? 40 : 18;
+            const originX = window.innerWidth / 2;
+            const originY = window.innerHeight * 0.42;
+
+            for (let i = 0; i < piecesCount; i++) {
+                const piece = document.createElement('span');
+                piece.className = 'confetti-piece';
+                const angle = (Math.PI * 2 * i) / piecesCount + (Math.random() - 0.5) * 0.4;
+                const distance = 90 + Math.random() * 200;
+                const dx = `${Math.round(Math.cos(angle) * distance)}px`;
+                const dy = `${Math.round(Math.sin(angle) * distance + 110)}px`;
+                const rot = `${Math.round((Math.random() - 0.5) * 900)}deg`;
+
+                piece.style.left = `${originX}px`;
+                piece.style.top = `${originY}px`;
+                piece.style.width = `${7 + (i % 5)}px`;
+                piece.style.height = `${10 + (i % 6)}px`;
+                piece.style.backgroundColor = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+                piece.style.setProperty('--dx', dx);
+                piece.style.setProperty('--dy', dy);
+                piece.style.setProperty('--rot', rot);
+
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 1400);
+            }
+        }
 
         function showToast(message, type = 'info') {
             const toast = document.createElement('div');
@@ -863,7 +1158,7 @@
             ctx.beginPath();
             ctx.arc(cx, cy, radius, 0, Math.PI * 2);
             ctx.lineWidth = 4;
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.strokeStyle = isFestiveMode ? 'rgba(254, 240, 138, 0.95)' : 'rgba(255, 255, 255, 0.9)';
             ctx.stroke();
 
             ctx.restore();
@@ -964,7 +1259,35 @@
             persistState(state);
 
             renderAll();
-            showToast(`${drawer.name} wylosował(a) osobę: ${target.name}!`, 'success');
+            triggerConfetti();
+            showToast(
+                isFestiveMode
+                    ? `🎁 ${drawer.name} wylosował(a) prezent dla: ${target.name}!`
+                    : `${drawer.name} wylosował(a) osobę: ${target.name}!`,
+                'success'
+            );
+        }
+
+        function renderAdminPinGate() {
+            if (isAdminUnlocked) {
+                adminLockGate.classList.add('hidden');
+                adminPanelContent.classList.remove('hidden');
+                renderAdminList();
+                return;
+            }
+
+            adminLockGate.classList.remove('hidden');
+            adminPanelContent.classList.add('hidden');
+
+            if (state.organizerPinHash) {
+                adminLockTitle.textContent = 'Panel Organizatora zabezpieczony PIN-em 🔐';
+                adminLockDesc.textContent = 'Wpisz kod PIN Organizatora (4–8 cyfr), aby odblokować zarządzanie listą i losowaniem.';
+                adminPinSubmitBtn.textContent = 'Odblokuj panel Organizatora';
+            } else {
+                adminLockTitle.textContent = 'Ustaw PIN konta Organizatora 🔐';
+                adminLockDesc.textContent = 'PIN Organizatora nie jest jeszcze ustawiony. Wpisz nowy PIN (4–8 cyfr), aby go aktywować.';
+                adminPinSubmitBtn.textContent = 'Ustaw PIN i odblokuj panel';
+            }
         }
 
         function switchTab(tabName) {
@@ -980,7 +1303,10 @@
                 playerView.classList.add('hidden');
                 navAdminBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm';
                 navPlayerBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
-                renderAdminList();
+                renderAdminPinGate();
+                if (!isAdminUnlocked) {
+                    setTimeout(() => adminPinInput.focus(), 50);
+                }
             }
         }
 
@@ -1113,7 +1439,8 @@
                     revealIcon.textContent = '👁️';
                     revealText.textContent = 'Odkryj';
                 } else {
-                    targetPersonDisplay.textContent = target ? target.name : 'Nieznana osoba';
+                    const prefix = isFestiveMode ? '🎁 ' : '';
+                    targetPersonDisplay.textContent = target ? `${prefix}${target.name}` : 'Nieznana osoba';
                     targetPersonDisplay.className = 'text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight';
                     revealIcon.textContent = '🙈';
                     revealText.textContent = 'Ukryj';
@@ -1121,7 +1448,9 @@
             } else {
                 alreadySpunState.classList.add('hidden');
                 notSpunYetState.classList.remove('hidden');
-                readyToSpinText.textContent = `Cześć, ${user.name}! Czas na Twój rzut.`;
+                readyToSpinText.textContent = isFestiveMode
+                    ? `Cześć, ${user.name}! Czas na Twój świąteczny rzut.`
+                    : `Cześć, ${user.name}! Czas na Twój rzut.`;
             }
 
             updateSpinButtonsState();
@@ -1162,7 +1491,9 @@
                 spinStatusHint.textContent = `Konto ${user.name} ma już przypisaną jedną osobę.`;
             } else {
                 centerSpinLabel.textContent = 'KRĘĆ';
-                mainSpinBtn.textContent = `Zakręć kołem jako ${user.name}`;
+                mainSpinBtn.textContent = isFestiveMode
+                    ? `Zakręć kołem i wylosuj prezent jako ${user.name}`
+                    : `Zakręć kołem jako ${user.name}`;
                 spinStatusHint.textContent = 'Każda osoba losuje dokładnie jedną inną osobę.';
             }
         }
@@ -1193,7 +1524,7 @@
                 const badge = document.createElement('span');
                 if (p.assignedToId) {
                     badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 shrink-0';
-                    badge.textContent = 'Wylosował(a)';
+                    badge.textContent = '✓ Wylosował(a)';
                 } else {
                     badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 shrink-0';
                     badge.textContent = 'Oczekuje';
@@ -1373,13 +1704,79 @@
             renderCurrentUserPanel();
             renderGroupProgress();
             if (activeTab === 'admin') {
-                renderAdminList();
+                renderAdminPinGate();
             }
             drawWheel();
         }
 
+        holidayModeToggleBtn.addEventListener('click', () => {
+            isFestiveMode = !isFestiveMode;
+            localStorage.setItem(HOLIDAY_MODE_KEY, isFestiveMode ? 'festive' : 'normal');
+            applyHolidayModeUI();
+            renderAll();
+            showToast(
+                isFestiveMode ? 'Włączono wersję w pełni świąteczną 🎄' : 'Przełączono na wersję normalną',
+                'info'
+            );
+        });
+
         navPlayerBtn.addEventListener('click', () => switchTab('player'));
         navAdminBtn.addEventListener('click', () => switchTab('admin'));
+
+        adminPinForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rawPin = adminPinInput.value.trim();
+            if (!isValidPin(rawPin)) {
+                showToast('PIN Organizatora musi składać się z 4 do 8 cyfr.', 'warning');
+                adminPinInput.focus();
+                return;
+            }
+
+            const enteredHash = await hashPin(rawPin);
+
+            if (!state.organizerPinHash) {
+                state.organizerPinHash = enteredHash;
+                isAdminUnlocked = true;
+                sessionStorage.setItem(SESSION_ADMIN_UNLOCKED_KEY, 'true');
+                adminPinInput.value = '';
+                persistState(state);
+                renderAdminPinGate();
+                showToast('Ustawiono PIN Organizatora i odblokowano panel.', 'success');
+                return;
+            }
+
+            if (enteredHash !== state.organizerPinHash) {
+                showToast('Nieprawidłowy kod PIN Organizatora.', 'error');
+                adminPinInput.focus();
+                return;
+            }
+
+            isAdminUnlocked = true;
+            sessionStorage.setItem(SESSION_ADMIN_UNLOCKED_KEY, 'true');
+            adminPinInput.value = '';
+            renderAdminPinGate();
+            showToast('Odblokowano panel Organizatora.', 'success');
+        });
+
+        changeAdminPinBtn.addEventListener('click', async () => {
+            const nextPin = changeAdminPinInput.value.trim();
+            if (!isValidPin(nextPin)) {
+                showToast('Nowy PIN Organizatora musi składać się z 4 do 8 cyfr.', 'warning');
+                changeAdminPinInput.focus();
+                return;
+            }
+            state.organizerPinHash = await hashPin(nextPin);
+            changeAdminPinInput.value = '';
+            persistState(state);
+            showToast('Zaktualizowano PIN Organizatora.', 'success');
+        });
+
+        lockAdminBtn.addEventListener('click', () => {
+            isAdminUnlocked = false;
+            sessionStorage.removeItem(SESSION_ADMIN_UNLOCKED_KEY);
+            renderAdminPinGate();
+            showToast('Zablokowano panel Organizatora.', 'info');
+        });
 
         logoutBtn.addEventListener('click', () => {
             if (isSpinning) return;
@@ -1464,7 +1861,9 @@
 
         loadDemoDataBtn.addEventListener('click', () => {
             if (isSpinning) return;
+            const prevOrgHash = state.organizerPinHash;
             state = createDefaultState();
+            state.organizerPinHash = prevOrgHash;
             persistState(state);
             renderAll();
             showToast('Wczytano przykładową grupę 6 osób.', 'success');
@@ -1487,6 +1886,7 @@
         });
 
         window.addEventListener('DOMContentLoaded', async () => {
+            applyHolidayModeUI();
             state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
             renderAll();
             await loadStateFromNetlify();
