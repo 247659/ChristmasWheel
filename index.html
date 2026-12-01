@@ -717,11 +717,6 @@
 <!-- Stopka informacyjna -->
 
 <script>
-    /**
-     * Koło Fortuny — Losowanie Osób / Świąteczne Prezenty
-     * Modal PIN + podgląd par w panelu Organizatora + automatyczne przejście do koła/wyniku i ukrywanie koła po wylosowaniu.
-     */
-
     (function () {
         'use strict';
 
@@ -731,19 +726,13 @@
         const HOLIDAY_MODE_KEY = 'kolo_fortuny_holiday_mode_v1';
 
         const WHEEL_COLORS = [
-            '#4f46e5',
-            '#0ea5e9',
-            '#10b981',
-            '#f59e0b',
-            '#ec4899',
-            '#8b5cf6',
-            '#14b8a6',
-            '#f97316',
-            '#e11d48',
-            '#6366f1',
+            '#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899',
+            '#8b5cf6', '#14b8a6', '#f97316', '#e11d48', '#6366f1',
         ];
 
         const CONFETTI_COLORS = ['#ef4444', '#10b981', '#f59e0b', '#6366f1', '#ec4899', '#0ea5e9'];
+
+        let saveQueue = Promise.resolve();
 
         function createDefaultState() {
             const demoNames = ['Kasia', 'Marek', 'Zosia', 'Tomek', 'Ola', 'Piotr'];
@@ -755,6 +744,7 @@
             }));
 
             return {
+                initialized: true,
                 participants,
                 plannedPermutation: generateDerangementMap(participants),
                 organizerPinHash: null,
@@ -769,6 +759,7 @@
                 return createDefaultState();
             }
             return {
+                initialized: true,
                 participants: rawObj.participants,
                 plannedPermutation: rawObj.plannedPermutation && typeof rawObj.plannedPermutation === 'object'
                     ? rawObj.plannedPermutation
@@ -777,6 +768,16 @@
                 currentUserId: rawObj.currentUserId || null,
                 unlockedUserIds: Array.isArray(rawObj.unlockedUserIds) ? rawObj.unlockedUserIds : [],
                 isResultHidden: Boolean(rawObj.isResultHidden),
+            };
+        }
+
+        function buildSharedPayload(st) {
+            return {
+                initialized: true,
+                participants: st.participants,
+                plannedPermutation: st.plannedPermutation,
+                organizerPinHash: st.organizerPinHash || null,
+                updatedAt: new Date().toISOString(),
             };
         }
 
@@ -821,41 +822,7 @@
             return /^[^\s]{4,12}$/.test(String(pin || '').trim());
         }
 
-        function setConnectionStatus(status, labelText) {
-            const footerEl = document.getElementById('netlifySyncStatus');
-            const badgeEl = document.getElementById('headerConnectionBadge');
-            const dotEl = document.getElementById('headerConnectionDot');
-            const textEl = document.getElementById('headerConnectionText');
-
-            if (footerEl) {
-                footerEl.textContent = labelText;
-            }
-            if (textEl) {
-                textEl.textContent = labelText;
-            }
-            if (!badgeEl || !dotEl) return;
-
-            badgeEl.classList.remove(
-                'bg-slate-100', 'text-slate-700', 'border-slate-200',
-                'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
-                'bg-rose-50', 'text-rose-800', 'border-rose-200'
-            );
-            dotEl.classList.remove('bg-amber-400', 'bg-emerald-500', 'bg-rose-500', 'animate-pulse');
-
-            if (status === 'connected') {
-                badgeEl.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
-                dotEl.classList.add('bg-emerald-500');
-            } else if (status === 'offline') {
-                badgeEl.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
-                dotEl.classList.add('bg-rose-500');
-            } else {
-                badgeEl.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
-                dotEl.classList.add('bg-amber-400', 'animate-pulse');
-            }
-        }
-
         async function loadStateFromNetlify() {
-            setConnectionStatus('connecting', 'Połączono: sprawdzanie Netlify...');
             try {
                 const res = await fetch(NETLIFY_STATE_ENDPOINT, {
                     method: 'GET',
@@ -865,51 +832,62 @@
                     throw new Error(`HTTP ${res.status}`);
                 }
                 const remoteData = await res.json();
-                if (!Array.isArray(remoteData.participants) || remoteData.participants.length === 0) {
+
+                // Jeśli baza nigdy wcześniej nie była zainicjalizowana, zapisz stan początkowy
+                const isUninitialized =
+                    !remoteData ||
+                    (remoteData.initialized !== true &&
+                        (!Array.isArray(remoteData.participants) || remoteData.participants.length === 0));
+
+                if (isUninitialized) {
                     const local = loadLocalState();
                     state = normalizeState(local);
                     saveLocalState(state);
-                    await saveStateToNetlify(state, true);
-                    setConnectionStatus('connected', 'Połączono z Netlify');
+                    await persistSharedState(state, true);
                     return;
                 }
 
                 const localFallback = loadLocalState();
                 state = normalizeState({
                     ...remoteData,
-                    organizerPinHash: remoteData.organizerPinHash || localFallback.organizerPinHash || null,
+                    organizerPinHash: remoteData.organizerPinHash ?? localFallback.organizerPinHash ?? null,
+                    currentUserId: null,
+                    unlockedUserIds: [],
+                    isResultHidden: false,
                 });
                 saveLocalState(state);
-                setConnectionStatus('connected', 'Połączono z Netlify');
             } catch (err) {
+                console.error('Błąd pobierania stanu z Netlify:', err);
                 state = loadLocalState();
-                setConnectionStatus('offline', 'Brak połączenia z Netlify (tryb lokalny)');
+                showToast('Brak połączenia z bazą Netlify — działasz w trybie lokalnym.', 'warning');
             }
         }
 
-        async function saveStateToNetlify(nextState, silent = false) {
-            setConnectionStatus('connecting', 'Zapisywanie w Netlify...');
-            try {
-                const res = await fetch(NETLIFY_STATE_ENDPOINT, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(nextState),
-                });
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status}`);
-                }
-                setConnectionStatus('connected', 'Połączono z Netlify (zapisano)');
-            } catch (err) {
-                setConnectionStatus('offline', 'Brak połączenia z Netlify (zapis lokalny)');
-                if (!silent) {
-                    showToast('Zapisano lokalnie — brak połączenia z zapisem w Netlify.', 'warning');
-                }
-            }
-        }
-
-        function persistState(nextState) {
+        // Kolejkowany zapis wspólnych danych do Netlify (gwarantuje kolejność i brak nadpisywania)
+        function persistSharedState(nextState, silent = false) {
             saveLocalState(nextState);
-            void saveStateToNetlify(nextState);
+            const payload = buildSharedPayload(nextState);
+
+            saveQueue = saveQueue.then(async () => {
+                try {
+                    const res = await fetch(NETLIFY_STATE_ENDPOINT, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                        keepalive: true,
+                    });
+                    if (!res.ok) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+                } catch (err) {
+                    console.error('Błąd zapisu stanu w Netlify:', err);
+                    if (!silent) {
+                        showToast(`Nie udało się zapisać zmian w bazie (${err.message}).`, 'error');
+                    }
+                }
+            });
+
+            return saveQueue;
         }
 
         let state = loadLocalState();
@@ -937,7 +915,6 @@
         const adminView = document.getElementById('adminView');
         const participantsCountBadge = document.getElementById('participantsCountBadge');
 
-        // Modal PIN
         const pinModal = document.getElementById('pinModal');
         const pinModalUserName = document.getElementById('pinModalUserName');
         const pinModalForm = document.getElementById('pinModalForm');
@@ -946,7 +923,6 @@
         const pinModalCloseBtn = document.getElementById('pinModalCloseBtn');
         const pinModalCancelBtn = document.getElementById('pinModalCancelBtn');
 
-        // Panel Organizatora
         const adminLockGate = document.getElementById('adminLockGate');
         const adminPanelContent = document.getElementById('adminPanelContent');
         const adminLockTitle = document.getElementById('adminLockTitle');
@@ -961,7 +937,6 @@
         const adminPairsContainer = document.getElementById('adminPairsContainer');
         const adminPairsList = document.getElementById('adminPairsList');
 
-        // Sekcja konta
         const userSelectGrid = document.getElementById('userSelectGrid');
         const activeUserPill = document.getElementById('activeUserPill');
         const activeUserInitials = document.getElementById('activeUserInitials');
@@ -977,7 +952,6 @@
         const userNewPinInput = document.getElementById('userNewPinInput');
         const userClearPinBtn = document.getElementById('userClearPinBtn');
 
-        // Koło i wynik
         const wheelSection = document.getElementById('wheelSection');
         const resultAndProgressCol = document.getElementById('resultAndProgressCol');
         const resultSection = document.getElementById('resultSection');
@@ -1110,7 +1084,6 @@
             return state.unlockedUserIds.includes(user.id);
         }
 
-        // Przewija płynnie do koła (jeśli jeszcze nie wylosowano) lub do wyniku (jeśli już wylosowano)
         function scrollToActiveDestination(user) {
             if (!user) return;
             setTimeout(() => {
@@ -1121,7 +1094,6 @@
             }, 80);
         }
 
-        // ==================== MODAL PIN ====================
         function openPinModalForUser(person) {
             pendingPinUserId = person.id;
             pinModalUserName.textContent = person.name;
@@ -1138,8 +1110,7 @@
             pinModal.classList.add('hidden');
         }
 
-        // ==================== LOGIKA LOSOWANIA ====================
-        function generateDerangementMap(participants, existingMap = {}) {
+        function generateDerangementMap(participants) {
             const ids = participants.map((p) => p.id);
             const n = ids.length;
             const result = {};
@@ -1222,15 +1193,14 @@
                 Boolean(getParticipantById(targetId));
 
             if (!isTargetValid) {
-                state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
+                state.plannedPermutation = generateDerangementMap(state.participants);
                 targetId = state.plannedPermutation[userId];
-                persistState(state);
+                persistSharedState(state);
             }
 
             return targetId;
         }
 
-        // ==================== KOŁO FORTUNY ====================
         function resizeCanvasToDisplaySize() {
             const rect = wheelCanvas.getBoundingClientRect();
             const dpr = window.devicePixelRatio || 1;
@@ -1411,7 +1381,7 @@
 
             drawer.assignedToId = target.id;
             state.isResultHidden = false;
-            persistState(state);
+            persistSharedState(state);
 
             renderAll();
             triggerConfetti();
@@ -1424,7 +1394,6 @@
             );
         }
 
-        // ==================== PANEL ORGANIZATORA ====================
         function renderAdminPairs() {
             if (!showAdminPairs) {
                 adminPairsContainer.classList.add('hidden');
@@ -1508,7 +1477,6 @@
             }
         }
 
-        // ==================== RENDEROWANIE WIDOKU UCZESTNIKA ====================
         function renderUserSelectionGrid() {
             userSelectGrid.innerHTML = '';
 
@@ -1576,7 +1544,7 @@
                     }
                     state.currentUserId = person.id;
                     state.isResultHidden = false;
-                    persistState(state);
+                    saveLocalState(state);
                     userNewPinInput.value = '';
                     renderAll();
                     scrollToActiveDestination(person);
@@ -1664,7 +1632,6 @@
             noUserResultState.classList.add('hidden');
 
             if (user.assignedToId) {
-                // Jeżeli wylosowane — koło się nie pojawia!
                 setWheelVisibility(false);
 
                 const target = getParticipantById(user.assignedToId);
@@ -1885,7 +1852,7 @@
             saveBtn.addEventListener('click', () => {
                 person.pin = input.value.trim();
                 state.unlockedUserIds = state.unlockedUserIds.filter((id) => id !== person.id);
-                persistState(state);
+                persistSharedState(state);
                 renderAll();
                 showToast(`Zaktualizowano PIN dla konta ${person.name}.`, 'success');
             });
@@ -1911,9 +1878,9 @@
             });
             state.plannedPermutation = generateDerangementMap(state.participants);
             state.isResultHidden = false;
-            persistState(state);
+            persistSharedState(state);
             renderAll();
-            showToast('Wyniki losowania zostały zresetowane. Można losować od nowa!', 'success');
+            showToast('Wyniki losowania zostały zresetowane i zapisane w bazie!', 'success');
         }
 
         function removeParticipant(participantId) {
@@ -1932,10 +1899,10 @@
                 state.currentUserId = null;
             }
             state.unlockedUserIds = state.unlockedUserIds.filter((id) => id !== participantId);
-            persistState(state);
+            persistSharedState(state);
             renderAll();
             if (targetPerson) {
-                showToast(`Usunięto osobę: ${targetPerson.name}. Losowanie przygotowano na nowo.`, 'info');
+                showToast(`Usunięto osobę: ${targetPerson.name}. Zapisano w bazie.`, 'info');
             }
         }
 
@@ -1976,6 +1943,7 @@
                 }
                 state.currentUserId = person.id;
                 state.isResultHidden = false;
+                saveLocalState(state);
                 closePinModal();
                 renderAll();
                 scrollToActiveDestination(person);
@@ -2022,7 +1990,7 @@
                 isAdminUnlocked = true;
                 sessionStorage.setItem(SESSION_ADMIN_UNLOCKED_KEY, 'true');
                 adminPinInput.value = '';
-                persistState(state);
+                persistSharedState(state);
                 renderAdminPinGate();
                 showToast('Ustawiono PIN Organizatora i odblokowano panel.', 'success');
                 return;
@@ -2050,7 +2018,7 @@
             }
             state.organizerPinHash = await hashPin(nextPin);
             changeAdminPinInput.value = '';
-            persistState(state);
+            persistSharedState(state);
             showToast('Zaktualizowano PIN Organizatora.', 'success');
         });
 
@@ -2066,6 +2034,7 @@
             if (isSpinning || !state.currentUserId) return;
             state.unlockedUserIds = state.unlockedUserIds.filter((id) => id !== state.currentUserId);
             state.isResultHidden = true;
+            saveLocalState(state);
             renderAll();
             showToast('Zablokowano konto PIN-em.', 'info');
         });
@@ -2074,7 +2043,7 @@
             if (isSpinning) return;
             state.currentUserId = null;
             state.isResultHidden = false;
-            persistState(state);
+            saveLocalState(state);
             renderAll();
             showToast('Wylogowano z konta.', 'info');
         });
@@ -2096,7 +2065,7 @@
                 state.unlockedUserIds.push(user.id);
             }
             userNewPinInput.value = '';
-            persistState(state);
+            persistSharedState(state);
             renderAll();
             showToast(`Zapisano PIN dla konta ${user.name}.`, 'success');
         });
@@ -2107,7 +2076,7 @@
 
             user.pin = '';
             userNewPinInput.value = '';
-            persistState(state);
+            persistSharedState(state);
             renderAll();
             showToast(`Usunięto PIN z konta ${user.name}.`, 'info');
         });
@@ -2117,7 +2086,7 @@
 
         toggleRevealBtn.addEventListener('click', () => {
             state.isResultHidden = !state.isResultHidden;
-            persistState(state);
+            saveLocalState(state);
             renderCurrentUserPanel();
         });
 
@@ -2155,12 +2124,12 @@
                 p.assignedToId = null;
             });
             state.plannedPermutation = generateDerangementMap(state.participants);
-            persistState(state);
+            persistSharedState(state);
 
             newParticipantName.value = '';
             newParticipantPin.value = '';
             renderAll();
-            showToast(`Dodano osobę: ${name}`, 'success');
+            showToast(`Dodano osobę: ${name}. Zapisano w bazie.`, 'success');
         });
 
         resetDrawBtn.addEventListener('click', resetAssignmentsOnly);
@@ -2170,9 +2139,9 @@
             const prevOrgHash = state.organizerPinHash;
             state = createDefaultState();
             state.organizerPinHash = prevOrgHash;
-            persistState(state);
+            persistSharedState(state);
             renderAll();
-            showToast('Wczytano przykładową grupę 6 osób.', 'success');
+            showToast('Wczytano przykładową grupę 6 osób i zapisano w bazie.', 'success');
         });
 
         clearAllDataBtn.addEventListener('click', () => {
@@ -2182,9 +2151,9 @@
             state.currentUserId = null;
             state.unlockedUserIds = [];
             state.isResultHidden = false;
-            persistState(state);
+            persistSharedState(state);
             renderAll();
-            showToast('Wyczyszczono listę uczestników.', 'info');
+            showToast('Wyczyszczono listę uczestników i zapisano w bazie.', 'info');
         });
 
         window.addEventListener('resize', () => {
@@ -2193,11 +2162,12 @@
 
         window.addEventListener('DOMContentLoaded', async () => {
             applyHolidayModeUI();
-            state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
             renderAll();
             await loadStateFromNetlify();
             state.unlockedUserIds = [];
-            state.plannedPermutation = generateDerangementMap(state.participants, state.plannedPermutation);
+            if (state.participants.length >= 2 && Object.keys(state.plannedPermutation || {}).length === 0) {
+                state.plannedPermutation = generateDerangementMap(state.participants);
+            }
             renderAll();
         });
     })();
